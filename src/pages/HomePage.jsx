@@ -1,5 +1,4 @@
 import React from 'react';
-import { Sidebar } from '../components/Sidebar';
 import { KpiCard } from '../components/KpiCard';
 import { RecentTable } from '../components/RecentTable';
 import { useProducts } from '../hooks/useProducts';
@@ -24,8 +23,6 @@ export const HomePage = () => {
 
   return (
     <div className="flex bg-[#e5e7eb] min-h-screen font-sans">
-      <Sidebar />
-
       <main className="flex-1 p-8 space-y-6 overflow-y-auto">
         <div className="flex justify-between items-center">
           <div>
