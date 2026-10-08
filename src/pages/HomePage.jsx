@@ -2,24 +2,28 @@ import React from 'react';
 import { KpiCard } from '../components/KpiCard';
 import { RecentTable } from '../components/RecentTable';
 import { useProducts } from '../hooks/useProducts';
+import { useSuppliers } from '../hooks/useSuppliers';
 import { Package, Handshake, AlertTriangle, RefreshCw } from 'lucide-react';
 
 export const HomePage = () => {
-  const { products, loading, error, refetch } = useProducts();
+  const { products, loading: loadingProducts, error: errorProducts, refetch: refetchProducts } = useProducts();
+  const { suppliers, loading: loadingSuppliers, refetch: refetchSuppliers } = useSuppliers();
 
   // 1. Total de Productos
   const totalProductos = products ? products.length : 0;
 
-  // 2. Proveedores activos (calculando IDs de proveedores únicos y no nulos)
-  const uniqueSuppliers = new Set(
-    (products || [])
-      .filter(p => p.supplierId !== null && p.supplierId !== undefined)
-      .map(p => p.supplierId)
-  );
-  const proveedoresActivos = uniqueSuppliers.size;
+  // 2. Proveedores activos (proveedores con estado 'A')
+  const proveedoresActivos = (suppliers || []).filter(s => s.state === 'A').length;
 
   // 3. Alerta de Stock Bajo (Productos con cantidad menor a 10)
   const stockBajoCount = (products || []).filter(p => p.quantity < 10).length;
+
+  const handleRefresh = () => {
+    refetchProducts();
+    refetchSuppliers();
+  };
+
+  const isLoading = loadingProducts || loadingSuppliers;
 
   return (
     <div className="flex bg-[#e5e7eb] min-h-screen font-sans">
@@ -30,21 +34,21 @@ export const HomePage = () => {
             <p className="text-xs text-gray-500 font-medium mt-1">Panel de Control Agrícola</p>
           </div>
           <button 
-            onClick={refetch}
+            onClick={handleRefresh}
             className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border text-xs font-semibold hover:bg-gray-50 text-gray-700 shadow-sm cursor-pointer"
           >
-            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+            <RefreshCw size={14} className={isLoading ? "animate-spin" : ""} />
             Actualizar
           </button>
         </div>
 
         {/* Tarjetas KPI */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <KpiCard title="TOTAL PRODUCTOS" count={loading ? '...' : totalProductos} icon={Package} iconBg="bg-gray-200" />
-          <KpiCard title="PROVEEDORES ACTIVOS" count={loading ? '...' : proveedoresActivos} icon={Handshake} iconBg="bg-[#d9f99d]" />
+          <KpiCard title="TOTAL PRODUCTOS" count={isLoading ? '...' : totalProductos} icon={Package} iconBg="bg-gray-200" />
+          <KpiCard title="PROVEEDORES ACTIVOS" count={isLoading ? '...' : proveedoresActivos} icon={Handshake} iconBg="bg-[#d9f99d]" />
           <KpiCard
             title="ALERTA DE STOCK BAJO"
-            count={loading ? '...' : stockBajoCount}
+            count={isLoading ? '...' : stockBajoCount}
             icon={AlertTriangle}
             iconBg="bg-[#fde047]"
             borderColor="border-[#fde047]"
@@ -84,7 +88,7 @@ export const HomePage = () => {
         </div>
 
         {/* Tabla */}
-        <RecentTable records={products} loading={loading} error={error} />
+        <RecentTable records={products} loading={loadingProducts} error={errorProducts} />
       </main>
     </div>
   );

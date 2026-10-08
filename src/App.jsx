@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { HomePage } from './pages/HomePage';
 import { ProductsPage } from './pages/ProductsPage';
+import { SuppliersPage } from './pages/SuppliersPage';
 
 function App() {
-  const [currentView, setCurrentView] = useState('products');
+  const [currentView, setCurrentView] = useState('home');
 
   return (
     <div className="flex h-screen w-screen bg-[#e5e7eb] overflow-hidden">
@@ -15,6 +16,7 @@ function App() {
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto">
         {currentView === 'home' && <HomePage />}
         {currentView === 'products' && <ProductsPage />}
+        {currentView === 'suppliers' && <SuppliersPage />}
       </div>
     </div>
   );
