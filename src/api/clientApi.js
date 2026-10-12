@@ -17,7 +17,12 @@ export const updateProduct = async (id, productData) => {
 };
 
 export const deleteProduct = async (id) => {
-  const response = await api.delete(`/api/products/${id}`);
+  const response = await api.patch(`/api/products/${id}/delete`);
+  return response.data;
+};
+
+export const restoreProduct = async (id) => {
+  const response = await api.patch(`/api/products/${id}/restore`);
   return response.data;
 };
 
@@ -43,6 +48,11 @@ export const updateSupplier = async (id, supplierData) => {
 };
 
 export const deleteSupplier = async (id) => {
-  const response = await api.delete(`/api/suppliers/${id}`);
+  const response = await api.patch(`/api/suppliers/${id}/delete`);
+  return response.data;
+};
+
+export const restoreSupplier = async (id) => {
+  const response = await api.patch(`/api/suppliers/${id}/restore`);
   return response.data;
 };

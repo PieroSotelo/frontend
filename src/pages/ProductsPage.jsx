@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ProductModal } from '../components/ProductModal';
 import { useProducts } from '../hooks/useProducts';
-import { createProduct, updateProduct, deleteProduct } from '../api/clientApi';
+import { createProduct, updateProduct, deleteProduct, restoreProduct } from '../api/clientApi';
 import { Search, Plus } from 'lucide-react';
 
 export const ProductsPage = () => {
@@ -17,7 +17,7 @@ export const ProductsPage = () => {
       item.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.mediaUnit?.toLowerCase().includes(searchTerm.toLowerCase());
 
-    const isActivo = item.state === 'A' && item.quantity > 0;
+    const isActivo = item.state === 'A';
     const matchesStatus =
       statusFilter === 'Todos' ||
       (statusFilter === 'Activo' && isActivo) ||
@@ -57,7 +57,7 @@ export const ProductsPage = () => {
       if (product.state === 'A') {
         await deleteProduct(product.id);
       } else {
-        await updateProduct(product.id, { ...product, state: 'A', quantity: product.quantity || 10 });
+        await restoreProduct(product.id);
       }
       refetch();
     } catch (err) {
@@ -150,7 +150,7 @@ export const ProductsPage = () => {
                 </tr>
               ) : (
                 filteredProducts.map((item, index) => {
-                  const isActivo = item.state === 'A' && item.quantity > 0;
+                  const isActivo = item.state === 'A';
                   return (
                     <tr key={item.id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="py-3 px-3 font-semibold text-gray-500">{index + 1}</td>

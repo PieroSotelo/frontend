@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { SupplierModal } from '../components/SupplierModal';
 import { useSuppliers } from '../hooks/useSuppliers';
-import { createSupplier, updateSupplier, deleteSupplier } from '../api/clientApi';
+import { createSupplier, updateSupplier, deleteSupplier, restoreSupplier } from '../api/clientApi';
 import { Search, Plus } from 'lucide-react';
 
 export const SuppliersPage = () => {
@@ -58,7 +58,7 @@ export const SuppliersPage = () => {
       if (supplier.state === 'A') {
         await deleteSupplier(supplier.id || supplier._id);
       } else {
-        await updateSupplier(supplier.id || supplier._id, { ...supplier, state: 'A' });
+        await restoreSupplier(supplier.id || supplier._id);
       }
       refetch();
     } catch (err) {
