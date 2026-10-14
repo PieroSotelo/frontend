@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { HomePage } from './pages/HomePage';
 import { ProductsPage } from './pages/ProductsPage';
+import { PersonsPage } from './pages/PersonsPage';
 import { SuppliersPage } from './pages/SuppliersPage';
 
 function App() {
@@ -16,6 +17,7 @@ function App() {
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto">
         {currentView === 'home' && <HomePage />}
         {currentView === 'products' && <ProductsPage />}
+        {currentView === 'persons' && <PersonsPage />}
         {currentView === 'suppliers' && <SuppliersPage />}
       </div>
     </div>
