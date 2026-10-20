@@ -5,9 +5,9 @@ import {
   deletePerson,
   restorePerson,
   updatePerson,
-} from '../api/clientApi';
-import { PersonModal } from '../components/PersonModal';
-import { usePersons } from '../hooks/usePersons';
+} from '../services/customersService';
+import { CustomerModal } from '../components/CustomerModal';
+import { useCustomers } from '../hooks/useCustomers';
 
 const getApiErrorMessage = (error) => {
   const message = error?.response?.data?.message ?? error?.response?.data;
@@ -16,8 +16,8 @@ const getApiErrorMessage = (error) => {
   return error?.message || 'Ocurrió un error al procesar la solicitud.';
 };
 
-export const PersonsPage = () => {
-  const { persons, loading, error: loadError, refetch } = usePersons();
+export const CustomersPage = () => {
+  const { persons, loading, error: loadError, refetch } = useCustomers();
   const [actionError, setActionError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('Todos');
@@ -221,7 +221,7 @@ export const PersonsPage = () => {
         </div>
       </section>
 
-      <PersonModal
+      <CustomerModal
         isOpen={isModalOpen}
         onClose={closeModal}
         onSave={handleSave}

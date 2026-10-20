@@ -1,8 +1,8 @@
 import React from 'react';
-import { KpiCard } from '../components/KpiCard';
-import { RecentTable } from '../components/RecentTable';
-import { useProducts } from '../hooks/useProducts';
-import { useSuppliers } from '../hooks/useSuppliers';
+import { KpiCard } from '../shared/components/KpiCard';
+import { RecentTable } from '../shared/components/RecentTable';
+import { useProducts } from '../features/products/hooks/useProducts';
+import { useSuppliers } from '../features/suppliers/hooks/useSuppliers';
 import { Package, Handshake, AlertTriangle, RefreshCw } from 'lucide-react';
 
 export const HomePage = () => {

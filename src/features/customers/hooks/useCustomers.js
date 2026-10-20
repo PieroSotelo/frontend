@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { getPersons } from '../api/clientApi';
+import { getPersons } from '../services/customersService';
 
 const getErrorMessage = (error) => {
   const message = error?.response?.data?.message ?? error?.response?.data;
@@ -8,7 +8,7 @@ const getErrorMessage = (error) => {
   return error?.message || 'No se pudo cargar la lista de personas.';
 };
 
-export const usePersons = () => {
+export const useCustomers = () => {
   const [persons, setPersons] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);

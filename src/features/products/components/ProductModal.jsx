@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
-import { getCategories, getSuppliers } from '../api/clientApi';
+import { getCategories, getSuppliers } from '../services/productsService';
 
 export const ProductModal = ({ isOpen, onClose, onSave, productToEdit }) => {
   const [categories, setCategories] = useState([]);

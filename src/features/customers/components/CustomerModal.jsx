@@ -61,7 +61,7 @@ const getServerErrorMessage = (error) => {
   return error?.message || 'No se pudo guardar la persona. Inténtalo nuevamente.';
 };
 
-export const PersonModal = ({ isOpen, onClose, onSave, personToEdit }) => {
+export const CustomerModal = ({ isOpen, onClose, onSave, personToEdit }) => {
   const [formData, setFormData] = useState(initialFormState);
   const [touched, setTouched] = useState({});
   const [submitError, setSubmitError] = useState('');

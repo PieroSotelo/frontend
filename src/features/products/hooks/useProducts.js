@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getProducts } from '../api/clientApi';
+import { getProducts } from '../services/productsService';
 
 export const useProducts = () => {
   const [products, setProducts] = useState([]);

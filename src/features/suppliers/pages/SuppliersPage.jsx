@@ -1,21 +1,22 @@
 import React, { useState } from 'react';
-import { ProductModal } from '../components/ProductModal';
-import { useProducts } from '../hooks/useProducts';
-import { createProduct, updateProduct, deleteProduct, restoreProduct } from '../api/clientApi';
+import { SupplierModal } from '../components/SupplierModal';
+import { useSuppliers } from '../hooks/useSuppliers';
+import { createSupplier, updateSupplier, deleteSupplier, restoreSupplier } from '../services/suppliersService';
 import { Search, Plus } from 'lucide-react';
 
-export const ProductsPage = () => {
-  const { products, loading, error, refetch } = useProducts();
+export const SuppliersPage = () => {
+  const { suppliers, loading, error, refetch } = useSuppliers();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('Todos');
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingProduct, setEditingProduct] = useState(null);
+  const [editingSupplier, setEditingSupplier] = useState(null);
 
-  const filteredProducts = (products || []).filter((item) => {
+  const filteredSuppliers = (suppliers || []).filter((item) => {
+    const term = searchTerm.toLowerCase();
     const matchesSearch =
-      item.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.mediaUnit?.toLowerCase().includes(searchTerm.toLowerCase());
+      item.commercialName?.toLowerCase().includes(term) ||
+      item.ruc?.toLowerCase().includes(term) ||
+      item.email?.toLowerCase().includes(term);
 
     const isActivo = item.state === 'A';
     const matchesStatus =
@@ -27,21 +28,21 @@ export const ProductsPage = () => {
   });
 
   const handleOpenCreate = () => {
-    setEditingProduct(null);
+    setEditingSupplier(null);
     setIsModalOpen(true);
   };
 
-  const handleOpenEdit = (product) => {
-    setEditingProduct(product);
+  const handleOpenEdit = (supplier) => {
+    setEditingSupplier(supplier);
     setIsModalOpen(true);
   };
 
-  const handleSaveProduct = async (payload) => {
+  const handleSaveSupplier = async (payload) => {
     try {
-      if (editingProduct) {
-        await updateProduct(editingProduct.id, payload);
+      if (editingSupplier) {
+        await updateSupplier(editingSupplier.id || editingSupplier._id, payload);
       } else {
-        await createProduct(payload);
+        await createSupplier(payload);
       }
       setIsModalOpen(false);
       refetch();
@@ -52,16 +53,16 @@ export const ProductsPage = () => {
     }
   };
 
-  const handleDeleteOrToggle = async (product) => {
+  const handleDeleteOrToggle = async (supplier) => {
     try {
-      if (product.state === 'A') {
-        await deleteProduct(product.id);
+      if (supplier.state === 'A') {
+        await deleteSupplier(supplier.id || supplier._id);
       } else {
-        await restoreProduct(product.id);
+        await restoreSupplier(supplier.id || supplier._id);
       }
       refetch();
     } catch (err) {
-      console.error('Error al cambiar el estado del producto:', err);
+      console.error('Error al cambiar el estado del proveedor:', err);
     }
   };
 
@@ -72,22 +73,22 @@ export const ProductsPage = () => {
         <span className="inline-block px-3 py-1 bg-[#86efac]/40 text-[#1f3814] text-[10px] font-extrabold uppercase rounded-full mb-2">
           MÓDULO ACTIVO
         </span>
-        <h1 className="text-xl font-bold text-gray-900">Módulo de Productos</h1>
+        <h1 className="text-xl font-bold text-gray-900">Módulo de Proveedores</h1>
         <p className="text-xs text-gray-500 mt-1 font-medium">
-          Gestión y administración del catálogo y registros de la empresa
+          Gestión y administración de los proveedores de la empresa
         </p>
       </div>
 
       {/* Tabla CRUD */}
       <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 space-y-4">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <h2 className="text-base font-bold text-gray-800">Gestión de Productos</h2>
+          <h2 className="text-base font-bold text-gray-800">Gestión de Proveedores</h2>
           <button
             onClick={handleOpenCreate}
             className="flex items-center gap-2 bg-[#6366f1] text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-[#4f46e5] transition-colors shadow-sm cursor-pointer"
           >
             <Plus size={16} />
-            NUEVO PRODUCTO
+            NUEVO PROVEEDOR
           </button>
         </div>
 
@@ -97,7 +98,7 @@ export const ProductsPage = () => {
             <Search size={16} className="absolute left-3 top-2.5 text-gray-400" />
             <input
               type="text"
-              placeholder="Buscar por nombre, descripción, unidad..."
+              placeholder="Buscar por nombre, RUC, email..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full bg-white pl-9 pr-4 py-2 rounded-lg text-xs border border-gray-200 focus:outline-none focus:border-[#609b2e]"
@@ -123,14 +124,11 @@ export const ProductsPage = () => {
             <thead>
               <tr className="bg-gray-50/50 border-b border-gray-200 text-[10px] font-bold text-gray-400 uppercase tracking-wider">
                 <th className="py-3 px-3">IDENTIFICACIÓN</th>
-                <th className="py-3 px-3">CATEGORÍA</th>
-                <th className="py-3 px-3">PROVEEDOR</th>
-                <th className="py-3 px-3">NOMBRE</th>
-                <th className="py-3 px-3">DESCRIPCIÓN</th>
-                <th className="py-3 px-3">UNIDAD</th>
-                <th className="py-3 px-3">PRECIO</th>
-                <th className="py-3 px-3">EXISTENCIAS</th>
-                <th className="py-3 px-3">VENCIMIENTO</th>
+                <th className="py-3 px-3">NOMBRE COMERCIAL</th>
+                <th className="py-3 px-3">RUC</th>
+                <th className="py-3 px-3">TELÉFONO</th>
+                <th className="py-3 px-3">EMAIL</th>
+                <th className="py-3 px-3">DIRECCIÓN</th>
                 <th className="py-3 px-3">ESTADO</th>
                 <th className="py-3 px-3 text-center">ACCIONES</th>
               </tr>
@@ -138,34 +136,27 @@ export const ProductsPage = () => {
             <tbody className="divide-y divide-gray-100 text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan="11" className="py-8 text-center text-gray-400 font-medium">
-                    Cargando productos desde Kubernetes...
+                  <td colSpan="8" className="py-8 text-center text-gray-400 font-medium">
+                    Cargando proveedores...
                   </td>
                 </tr>
-              ) : filteredProducts.length === 0 ? (
+              ) : filteredSuppliers.length === 0 ? (
                 <tr>
-                  <td colSpan="11" className="py-8 text-center text-gray-400 font-medium">
-                    No se encontraron productos registrados.
+                  <td colSpan="8" className="py-8 text-center text-gray-400 font-medium">
+                    No se encontraron proveedores registrados.
                   </td>
                 </tr>
               ) : (
-                filteredProducts.map((item, index) => {
+                filteredSuppliers.map((item, index) => {
                   const isActivo = item.state === 'A';
                   return (
-                    <tr key={item.id} className="hover:bg-gray-50/50 transition-colors">
+                    <tr key={item.id || item._id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="py-3 px-3 font-semibold text-gray-500">{index + 1}</td>
-                      <td className="py-3 px-3 font-bold text-gray-700">{item.categoryId ?? '-'}</td>
-                      <td className="py-3 px-3 font-bold text-gray-700">{item.supplierId ?? '-'}</td>
-                      <td className="py-3 px-3 font-bold text-gray-900">{item.name}</td>
-                      <td className="py-3 px-3 text-gray-500 max-w-xs truncate">{item.description}</td>
-                      <td className="py-3 px-3 font-semibold text-gray-700">{item.mediaUnit}</td>
-                      <td className="py-3 px-3 font-bold text-gray-900">
-                        {Number(item.unitPrice).toFixed(2)}
-                      </td>
-                      <td className="py-3 px-3 font-bold text-gray-800">{item.quantity}</td>
-                      <td className="py-3 px-3 font-semibold text-gray-600">
-                        {item.expirationDate ? item.expirationDate.split('T')[0] : '-'}
-                      </td>
+                      <td className="py-3 px-3 font-bold text-gray-900">{item.commercialName}</td>
+                      <td className="py-3 px-3 font-semibold text-gray-700">{item.ruc}</td>
+                      <td className="py-3 px-3 text-gray-700">{item.phone}</td>
+                      <td className="py-3 px-3 text-gray-500">{item.email}</td>
+                      <td className="py-3 px-3 text-gray-500 truncate max-w-xs">{item.address}</td>
                       <td className="py-3 px-3">
                         <span
                           className={`inline-block px-3 py-1 rounded-full text-[10px] font-bold uppercase ${
@@ -204,11 +195,11 @@ export const ProductsPage = () => {
         </div>
       </div>
 
-      <ProductModal
+      <SupplierModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        onSave={handleSaveProduct}
-        productToEdit={editingProduct}
+        onSave={handleSaveSupplier}
+        supplierToEdit={editingSupplier}
       />
     </main>
   );
