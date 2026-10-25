@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { getProducts } from '../services/productsService';
+import type { Product } from '../../../shared/types/api';
 
 export const useProducts = () => {
-  const [products, setProducts] = useState([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchProducts = async () => {
     try {
@@ -13,7 +14,7 @@ export const useProducts = () => {
       const data = await getProducts();
       // Filtrar el registro ficticio con id 'string' si existe
       const validProducts = Array.isArray(data) 
-        ? data.filter(p => p.id !== 'string') 
+        ? data.filter((p) => p.id !== 'string')
         : [];
       setProducts(validProducts);
     } catch (err) {

@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { getSuppliers } from '../services/suppliersService';
+import type { Supplier } from '../../../shared/types/api';
 
 export const useSuppliers = () => {
-  const [suppliers, setSuppliers] = useState([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchSuppliers = async () => {
     try {
@@ -13,7 +14,7 @@ export const useSuppliers = () => {
       const data = await getSuppliers();
       // Filtrar el registro ficticio con id 'string' si existe
       const validSuppliers = Array.isArray(data) 
-        ? data.filter(s => s.id !== 'string' && s._id !== 'string') 
+        ? data.filter((s) => s.id !== 'string' && s._id !== 'string')
         : [];
       setSuppliers(validSuppliers);
     } catch (err) {

@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getPersons } from '../services/customersService';
+import type { Person } from '../../../shared/types/api';
 
-const getErrorMessage = (error) => {
-  const message = error?.response?.data?.message ?? error?.response?.data;
+const getErrorMessage = (error: unknown): string => {
+  const response = (error as { response?: { data?: unknown } }).response;
+  const message = (response?.data as { message?: unknown } | undefined)?.message ?? response?.data;
   if (typeof message === 'string') return message;
   if (message && typeof message === 'object') return JSON.stringify(message);
-  return error?.message || 'No se pudo cargar la lista de personas.';
+  return error instanceof Error ? error.message : 'No se pudo cargar la lista de personas.';
 };
 
 export const useCustomers = () => {
-  const [persons, setPersons] = useState([]);
+  const [persons, setPersons] = useState<Person[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchPersons = useCallback(async () => {
     try {
