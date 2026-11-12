@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { getPersons } from '../services/customersService';
-import type { Person } from '../../../shared/types/api';
+import {
+  createPerson as createPersonRequest,
+  deletePerson as deletePersonRequest,
+  getPersons,
+  restorePerson as restorePersonRequest,
+  updatePerson as updatePersonRequest,
+} from '../services/customersService';
+import type { Person, PersonPayload } from '../../../shared/types/api';
 
 const getErrorMessage = (error: unknown): string => {
   const response = (error as { response?: { data?: unknown } }).response;
@@ -15,17 +21,15 @@ export const useCustomers = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchPersons = useCallback(async () => {
+  const loadPersons = useCallback(async () => {
     try {
-      setLoading(true);
-      setError(null);
-
       const data = await getPersons();
       if (!Array.isArray(data)) {
         throw new Error('La respuesta del servicio de personas no tiene el formato esperado.');
       }
 
       setPersons(data);
+      setError(null);
     } catch (err) {
       console.error('Error al obtener personas desde la API:', err);
       setError(getErrorMessage(err));
@@ -35,8 +39,23 @@ export const useCustomers = () => {
   }, []);
 
   useEffect(() => {
-    fetchPersons();
-  }, [fetchPersons]);
+    void loadPersons();
+  }, [loadPersons]);
 
-  return { persons, loading, error, refetch: fetchPersons };
+  const refetch = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    await loadPersons();
+  }, [loadPersons]);
+
+  return {
+    persons,
+    loading,
+    error,
+    refetch,
+    createPerson: (payload: PersonPayload) => createPersonRequest(payload),
+    updatePerson: (id: string | number, payload: PersonPayload) => updatePersonRequest(id, payload),
+    deletePerson: (id: string | number) => deletePersonRequest(id),
+    restorePerson: (id: string | number) => restorePersonRequest(id),
+  };
 };

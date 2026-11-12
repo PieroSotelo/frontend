@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { X } from 'lucide-react';
 
 const initialFormState = {
@@ -14,6 +14,23 @@ const initialFormState = {
   password: '',
   state: 'A',
 };
+
+const createInitialFormState = (person) => person
+  ? {
+      ...initialFormState,
+      ubigeo_code: person.ubigeo_code ?? person.ubigeoCode ?? '',
+      name: person.name ?? '',
+      last_name: person.last_name ?? person.lastName ?? '',
+      document_type: person.document_type ?? person.documentType ?? 'DNI',
+      document_number: person.document_number ?? person.documentNumber ?? '',
+      phone: person.phone ?? '',
+      email: person.email ?? '',
+      role: person.role ?? 'CLI',
+      street: person.street ?? '',
+      state: person.state ?? 'A',
+      password: '',
+    }
+  : initialFormState;
 
 const namePattern = /^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/;
 const streetPattern = /^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\s.,#-]+$/;
@@ -55,41 +72,51 @@ const validateField = (name, value, documentType) => {
 };
 
 const getServerErrorMessage = (error) => {
-  const message = error?.response?.data?.message ?? error?.response?.data;
-  if (typeof message === 'string') return message;
-  if (message && typeof message === 'object') return JSON.stringify(message);
-  return error?.message || 'No se pudo guardar la persona. Inténtalo nuevamente.';
+  const data = error?.response?.data;
+  const responseText = typeof data === 'string'
+    ? data
+    : data && typeof data === 'object'
+      ? Object.entries(data).map(([key, value]) => `${key} ${JSON.stringify(value)}`).join(' ')
+      : '';
+  const message = data?.message ?? data?.detail ?? data?.error ?? (typeof data === 'string' ? data : '');
+  const normalizedText = `${responseText} ${error?.message || ''}`
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[_-]/g, ' ')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  const isDuplicate =
+    /\b(duplicate|duplicad|already exists|already registered|already in use|already taken|ya existe|ya se encuentra registrado|ya esta registrado|ya registrado|unique constraint|unique violation|must be unique|e11000|23505|er dup entry)\b/.test(
+      normalizedText,
+    ) ||
+    /\b(11000|23505)\b/.test(normalizedText) ||
+    error?.response?.status === 409;
+
+  if (isDuplicate) {
+    if (/\b(email|e mail|correo)\b/.test(normalizedText)) {
+      return 'Ya existe una persona registrada con ese correo electrónico.';
+    }
+    if (/\b(phone|telefono|celular)\b/.test(normalizedText)) {
+      return 'Ya existe una persona registrada con ese número de teléfono.';
+    }
+    if (/\b(dni|document|documento|identity)\b/.test(normalizedText)) {
+      return 'Ya existe una persona registrada con ese DNI o número de documento.';
+    }
+    return 'Ya existe una persona con alguno de los datos ingresados. Verifica el DNI, correo electrónico y teléfono.';
+  }
+
+  if (typeof message === 'string' && message.trim() && !/\b(request failed|axioserror|status code|internal server error|stack trace|e11000|23505)\b/i.test(message)) {
+    return message;
+  }
+  return 'No se pudo guardar la persona. Verifica los datos e inténtalo nuevamente.';
 };
 
 export const CustomerModal = ({ isOpen, onClose, onSave, personToEdit }) => {
-  const [formData, setFormData] = useState(initialFormState);
+  const [formData, setFormData] = useState(() => createInitialFormState(personToEdit));
   const [touched, setTouched] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [saving, setSaving] = useState(false);
   const isEditing = Boolean(personToEdit);
-
-  useEffect(() => {
-    if (personToEdit) {
-      setFormData({
-        ...initialFormState,
-        ubigeo_code: personToEdit.ubigeo_code ?? personToEdit.ubigeoCode ?? '',
-        name: personToEdit.name ?? '',
-        last_name: personToEdit.last_name ?? personToEdit.lastName ?? '',
-        document_type: personToEdit.document_type ?? personToEdit.documentType ?? 'DNI',
-        document_number: personToEdit.document_number ?? personToEdit.documentNumber ?? '',
-        phone: personToEdit.phone ?? '',
-        email: personToEdit.email ?? '',
-        role: personToEdit.role ?? 'CLI',
-        street: personToEdit.street ?? '',
-        state: personToEdit.state ?? 'A',
-        password: '',
-      });
-    } else {
-      setFormData(initialFormState);
-    }
-    setTouched({});
-    setSubmitError('');
-  }, [personToEdit, isOpen]);
 
   if (!isOpen) return null;
 

@@ -58,7 +58,7 @@ export const RecentTable = ({ records = [], loading, error }) => {
             ) : (
               records.map((item) => {
                 const productType = getProductType(item.name);
-                const isActivo = item.state === 'A';
+                const isActive = item.state === 'A';
 
                 return (
                   <tr key={item.id} className="hover:bg-gray-50/50 transition-colors">
@@ -76,10 +76,10 @@ export const RecentTable = ({ records = [], loading, error }) => {
                     <td className="py-2.5 font-bold text-gray-800">{formatDate(item.createdDate)}</td>
                     <td className="py-2.5 text-right">
                       <span
-                        className={`inline-block px-4 py-1 rounded-md text-[10px] font-bold uppercase ${isActivo ? 'bg-[#bbf7d0] text-[#166534]' : 'bg-[#fca5a5] text-[#991b1b]'
+                        className={`inline-block px-4 py-1 rounded-md text-[10px] font-bold uppercase ${isActive ? 'bg-[#bbf7d0] text-[#166534]' : 'bg-[#fca5a5] text-[#991b1b]'
                           }`}
                       >
-                        {isActivo ? 'ACTIVO' : 'INACTIVO'}
+                        {isActive ? 'ACTIVO' : 'INACTIVO'}
                       </span>
                     </td>
                   </tr>

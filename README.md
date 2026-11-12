@@ -46,5 +46,10 @@ npm run dev
 
 ```bash
 npm run lint
+npm run typecheck
 npm run build
 ```
+
+- `lint` revisa el código con Oxlint, incluidas las reglas de React Hooks.
+- `typecheck` ejecuta TypeScript sin emitir archivos y comprueba los tipos.
+- `build` genera la versión de producción con Vite.

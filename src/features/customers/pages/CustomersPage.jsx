@@ -1,23 +1,26 @@
 import React, { useMemo, useState } from 'react';
 import { Plus, Search } from 'lucide-react';
-import {
-  createPerson,
-  deletePerson,
-  restorePerson,
-  updatePerson,
-} from '../services/customersService';
 import { CustomerModal } from '../components/CustomerModal';
 import { useCustomers } from '../hooks/useCustomers';
 
 const getApiErrorMessage = (error) => {
   const message = error?.response?.data?.message ?? error?.response?.data;
   if (typeof message === 'string') return message;
-  if (message && typeof message === 'object') return JSON.stringify(message);
-  return error?.message || 'Ocurrió un error al procesar la solicitud.';
+  if (message && typeof message === 'object') return 'No se pudo cambiar el estado de la persona.';
+  return 'Ocurrió un error al procesar la solicitud.';
 };
 
 export const CustomersPage = () => {
-  const { persons, loading, error: loadError, refetch } = useCustomers();
+  const {
+    persons,
+    loading,
+    error: loadError,
+    refetch,
+    createPerson,
+    updatePerson,
+    deletePerson,
+    restorePerson,
+  } = useCustomers();
   const [actionError, setActionError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('Todos');
@@ -60,17 +63,13 @@ export const CustomersPage = () => {
   };
 
   const handleSave = async (payload) => {
-    try {
-      if (editingPerson) {
-        await updatePerson(editingPerson.id || editingPerson._id, payload);
-      } else {
-        await createPerson(payload);
-      }
-      closeModal();
-      await refetch();
-    } catch (error) {
-      throw error;
+    if (editingPerson) {
+      await updatePerson(editingPerson.id || editingPerson._id, payload);
+    } else {
+      await createPerson(payload);
     }
+    closeModal();
+    await refetch();
   };
 
   const handleStateChange = async (person) => {
@@ -221,12 +220,14 @@ export const CustomersPage = () => {
         </div>
       </section>
 
-      <CustomerModal
-        isOpen={isModalOpen}
-        onClose={closeModal}
-        onSave={handleSave}
-        personToEdit={editingPerson}
-      />
+      {isModalOpen && (
+        <CustomerModal
+          isOpen={isModalOpen}
+          onClose={closeModal}
+          onSave={handleSave}
+          personToEdit={editingPerson}
+        />
+      )}
     </main>
   );
 };

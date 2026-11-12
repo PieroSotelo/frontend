@@ -1,89 +1,74 @@
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 import { X } from 'lucide-react';
-import { getCategories, getSuppliers } from '../services/productsService';
+import { useProductOptions } from '../hooks/useProductOptions';
+import type { Product, ProductPayload } from '../../../shared/types/api';
 
-export const ProductModal = ({ isOpen, onClose, onSave, productToEdit }) => {
-  const [categories, setCategories] = useState([]);
-  const [suppliers, setSuppliers] = useState([]);
-  const [loadingOptions, setLoadingOptions] = useState(false);
+type ProductFormState = {
+  categoryId: string
+  supplierId: string
+  name: string
+  description: string
+  mediaUnit: string
+  unitPrice: string
+  quantity: string
+  expirationDate: string
+}
 
-  const initialFormState = {
-    categoryId: '',
-    supplierId: '',
-    name: '',
-    description: '',
-    mediaUnit: 'KG',
-    unitPrice: '',
-    quantity: '0',
-    expirationDate: '',
-  };
+type ProductFormField = keyof ProductFormState
 
-  const [formData, setFormData] = useState(initialFormState);
-  const [errors, setErrors] = useState({});
-  const [touched, setTouched] = useState({});
+type ProductModalProps = {
+  isOpen: boolean
+  onClose: () => void
+  onSave: (payload: ProductPayload) => void | Promise<void>
+  productToEdit: Product | null
+}
 
-  // Cargar Categorías y Proveedores desde la BD al abrir el modal
-  useEffect(() => {
-    if (!isOpen) return;
+const createInitialFormState = (productToEdit: Product | null): ProductFormState => ({
+  categoryId: String(productToEdit?.categoryId ?? ''),
+  supplierId: String(productToEdit?.supplierId ?? ''),
+  name: productToEdit?.name || '',
+  description: productToEdit?.description || '',
+  mediaUnit: productToEdit?.mediaUnit || 'KG',
+  unitPrice: productToEdit?.unitPrice == null ? '' : String(productToEdit.unitPrice),
+  quantity: String(productToEdit?.quantity ?? 0),
+  expirationDate: productToEdit?.expirationDate ? productToEdit.expirationDate.split('T')[0] : '',
+});
 
-    const fetchOptions = async () => {
-      setLoadingOptions(true);
-      try {
-        const [catsData, supsData] = await Promise.all([
-          getCategories().catch(() => []),
-          getSuppliers().catch(() => []),
-        ]);
+const validationFields: ProductFormField[] = [
+  'name',
+  'description',
+  'unitPrice',
+  'quantity',
+  'expirationDate',
+]
 
-        const validCats = Array.isArray(catsData) ? catsData : [];
-        const validSups = Array.isArray(supsData) ? supsData : [];
+const productFormFields: ProductFormField[] = [
+  'categoryId',
+  'supplierId',
+  'name',
+  'description',
+  'mediaUnit',
+  'unitPrice',
+  'quantity',
+  'expirationDate',
+]
 
-        setCategories(validCats);
-        setSuppliers(validSups);
-
-        if (!productToEdit) {
-          const firstCat = validCats[0];
-          const firstSup = validSups[0];
-
-          setFormData((prev) => ({
-            ...prev,
-            categoryId: firstCat ? firstCat.id || firstCat._id : '',
-            supplierId: firstSup ? firstSup.id || firstSup._id : '',
-          }));
-        }
-      } catch (err) {
-        console.error('Error al cargar opciones de MongoDB:', err);
-      } finally {
-        setLoadingOptions(false);
-      }
-    };
-
-    fetchOptions();
-  }, [isOpen]);
-
-  // Cargar datos en caso de edición
-  useEffect(() => {
-    if (productToEdit) {
-      setFormData({
-        categoryId: productToEdit.categoryId || '',
-        supplierId: productToEdit.supplierId || '',
-        name: productToEdit.name || '',
-        description: productToEdit.description || '',
-        mediaUnit: productToEdit.mediaUnit || 'KG',
-        unitPrice: productToEdit.unitPrice || '',
-        quantity: String(productToEdit.quantity ?? 0),
-        expirationDate: productToEdit.expirationDate ? productToEdit.expirationDate.split('T')[0] : '',
-      });
-    } else {
-      setFormData(initialFormState);
-    }
-    setErrors({});
-    setTouched({});
-  }, [productToEdit, isOpen]);
+export const ProductModal = ({
+  isOpen,
+  onClose,
+  onSave,
+  productToEdit,
+}: ProductModalProps) => {
+  const { categories, suppliers, loadingOptions, error: optionsError, retry } = useProductOptions(isOpen);
+  const [formData, setFormData] = useState(() => createInitialFormState(productToEdit));
+  const [errors, setErrors] = useState<Partial<Record<ProductFormField, string>>>({});
+  const [touched, setTouched] = useState<Partial<Record<ProductFormField, boolean>>>({});
 
   // Lógica de validación por campo individual
-  const validateField = (name, value) => {
+  const validateField = (name: ProductFormField, value: string): string => {
     let errorMsg = '';
-    const nameRegex = /^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\s\.\-%]+$/;
+    const nameRegex = /^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\s.%-]+$/;
 
     if (name === 'name') {
       if (!value.trim()) {
@@ -100,13 +85,13 @@ export const ProductModal = ({ isOpen, onClose, onSave, productToEdit }) => {
     }
 
     if (name === 'unitPrice') {
-      if (!value || isNaN(value) || Number(value) <= 0) {
+      if (!value || Number.isNaN(Number(value)) || Number(value) <= 0) {
         errorMsg = 'El precio debe ser un número positivo mayor a 0.';
       }
     }
 
     if (name === 'quantity') {
-      if (value === '' || isNaN(value) || Number(value) < 0) {
+      if (value === '' || Number.isNaN(Number(value)) || Number(value) < 0) {
         errorMsg = 'Ingrese un stock válido (0 o mayor).';
       }
     }
@@ -129,20 +114,22 @@ export const ProductModal = ({ isOpen, onClose, onSave, productToEdit }) => {
   };
 
   // Manejador genérico en tiempo real
-  const handleChange = (e) => {
+  const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
+    const field = productFormFields.find((candidate) => candidate === name);
+    if (!field) return;
 
-    setFormData((prev) => ({ ...prev, [name]: value }));
-    setTouched((prev) => ({ ...prev, [name]: true }));
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    setTouched((prev) => ({ ...prev, [field]: true }));
 
-    const fieldError = validateField(name, value);
-    setErrors((prev) => ({ ...prev, [name]: fieldError }));
+    const fieldError = validateField(field, value);
+    setErrors((prev) => ({ ...prev, [field]: fieldError }));
   };
 
   // Validar todos los campos juntos al intentar enviar
   const validateAll = () => {
-    const newErrors = {};
-    Object.keys(formData).forEach((key) => {
+    const newErrors: Partial<Record<ProductFormField, string>> = {};
+    validationFields.forEach((key) => {
       const err = validateField(key, formData[key]);
       if (err) newErrors[key] = err;
     });
@@ -159,7 +146,7 @@ export const ProductModal = ({ isOpen, onClose, onSave, productToEdit }) => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (!validateAll()) return;
@@ -167,13 +154,15 @@ export const ProductModal = ({ isOpen, onClose, onSave, productToEdit }) => {
     const stock = Number(formData.quantity);
     const computedState = stock === 0 ? 'I' : 'A';
 
-    const parsedCatId = Number(formData.categoryId);
-    const parsedSupId = Number(formData.supplierId);
+    const categoryId = formData.categoryId || categories[0]?.id || categories[0]?._id || '';
+    const supplierId = formData.supplierId || suppliers[0]?.id || suppliers[0]?._id || '';
+    const parsedCatId = Number(categoryId);
+    const parsedSupId = Number(supplierId);
 
-    const payload = {
+    const payload: ProductPayload = {
       ...formData,
-      categoryId: isNaN(parsedCatId) ? formData.categoryId : parsedCatId,
-      supplierId: isNaN(parsedSupId) ? formData.supplierId : parsedSupId,
+      categoryId: isNaN(parsedCatId) ? categoryId : parsedCatId,
+      supplierId: isNaN(parsedSupId) ? supplierId : parsedSupId,
       unitPrice: Number(formData.unitPrice),
       quantity: stock,
       state: computedState,
@@ -182,7 +171,7 @@ export const ProductModal = ({ isOpen, onClose, onSave, productToEdit }) => {
         : `${formData.expirationDate}T00:00:00`,
     };
 
-    onSave(payload);
+    await onSave(payload);
   };
 
   if (!isOpen) return null;
@@ -200,13 +189,29 @@ export const ProductModal = ({ isOpen, onClose, onSave, productToEdit }) => {
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {optionsError && (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
+            >
+              <span>{optionsError}</span>
+              <button
+                type="button"
+                onClick={() => void retry()}
+                disabled={loadingOptions}
+                className="shrink-0 font-bold underline disabled:opacity-50"
+              >
+                {loadingOptions ? 'Reintentando...' : 'Reintentar'}
+              </button>
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Categoría */}
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">Categoría</label>
               <select
                 name="categoryId"
-                value={formData.categoryId}
+                value={formData.categoryId || categories[0]?.id || categories[0]?._id || ''}
                 onChange={handleChange}
                 disabled={loadingOptions}
                 className="w-full text-xs p-2.5 rounded-lg border border-gray-200 focus:outline-none focus:border-[#609b2e] bg-white"
@@ -214,12 +219,16 @@ export const ProductModal = ({ isOpen, onClose, onSave, productToEdit }) => {
                 {categories.length === 0 ? (
                   <option value="">{loadingOptions ? 'Cargando categorías...' : 'Sin categorías'}</option>
                 ) : (
-                  categories.map((cat, idx) => {
-                    const catId = cat.id || cat._id || idx;
-                    const catName = cat.name || cat.nombre || cat.description || `Categoría ${catId}`;
+                  categories.map((category, index) => {
+                    const categoryId = category.id || category._id || index;
+                    const categoryName =
+                      category.name ||
+                      category['nombre'] ||
+                      category.description ||
+                      `Categoría ${categoryId}`;
                     return (
-                      <option key={catId} value={catId}>
-                        {catName}
+                      <option key={categoryId} value={categoryId}>
+                        {categoryName}
                       </option>
                     );
                   })
@@ -232,7 +241,7 @@ export const ProductModal = ({ isOpen, onClose, onSave, productToEdit }) => {
               <label className="block text-xs font-bold text-gray-700 mb-1">Proveedor</label>
               <select
                 name="supplierId"
-                value={formData.supplierId}
+                value={formData.supplierId || suppliers[0]?.id || suppliers[0]?._id || ''}
                 onChange={handleChange}
                 disabled={loadingOptions}
                 className="w-full text-xs p-2.5 rounded-lg border border-gray-200 focus:outline-none focus:border-[#609b2e] bg-white"
@@ -240,21 +249,21 @@ export const ProductModal = ({ isOpen, onClose, onSave, productToEdit }) => {
                 {suppliers.length === 0 ? (
                   <option value="">{loadingOptions ? 'Cargando proveedores...' : 'Sin proveedores'}</option>
                 ) : (
-                  suppliers.map((sup, idx) => {
-                    const supId = sup.id || sup._id || idx;
-                    const supName =
-                      sup.commercialName ||
-                      sup.nombrecomercial ||
-                      sup.commercialname ||
-                      sup.name ||
-                      sup.nombre ||
-                      sup.email ||
-                      sup['correo electrónico'] ||
-                      `Proveedor ${idx + 1}`;
+                  suppliers.map((supplier, index) => {
+                    const supplierId = supplier.id || supplier._id || index;
+                    const supplierName =
+                      supplier.commercialName ||
+                      supplier['nombrecomercial'] ||
+                      supplier.commercialname ||
+                      supplier.name ||
+                      supplier['nombre'] ||
+                      supplier.email ||
+                      supplier['correo electrónico'] ||
+                      `Proveedor ${index + 1}`;
 
                     return (
-                      <option key={supId} value={supId}>
-                        {supName}
+                      <option key={supplierId} value={supplierId}>
+                        {supplierName}
                       </option>
                     );
                   })

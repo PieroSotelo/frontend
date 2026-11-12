@@ -1,36 +1,30 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { X } from 'lucide-react';
 
+const emptyFormState = {
+ commercialName: '',
+ phone: '',
+ email: '',
+ ubigeoCode: '',
+ ruc: '',
+ address: '',
+};
+
+const createInitialFormState = (supplier) => supplier
+ ? {
+     commercialName: supplier.commercialName || '',
+     phone: supplier.phone || '',
+     email: supplier.email || '',
+     ubigeoCode: supplier.ubigeoCode || '',
+     ruc: supplier.ruc || '',
+     address: supplier.address || '',
+   }
+ : emptyFormState;
+
 export const SupplierModal = ({ isOpen, onClose, onSave, supplierToEdit }) => {
-  const initialFormState = {
-    commercialName: '',
-    phone: '',
-    email: '',
-    ubigeoCode: '',
-    ruc: '',
-    address: '',
-  };
-
-  const [formData, setFormData] = useState(initialFormState);
-  const [errors, setErrors] = useState({});
-  const [touched, setTouched] = useState({});
-
-  useEffect(() => {
-    if (supplierToEdit) {
-      setFormData({
-        commercialName: supplierToEdit.commercialName || '',
-        phone: supplierToEdit.phone || '',
-        email: supplierToEdit.email || '',
-        ubigeoCode: supplierToEdit.ubigeoCode || '',
-        ruc: supplierToEdit.ruc || '',
-        address: supplierToEdit.address || '',
-      });
-    } else {
-      setFormData(initialFormState);
-    }
-    setErrors({});
-    setTouched({});
-  }, [supplierToEdit, isOpen]);
+ const [formData, setFormData] = useState(() => createInitialFormState(supplierToEdit));
+ const [errors, setErrors] = useState({});
+ const [touched, setTouched] = useState({});
 
   const validateField = (name, value) => {
     let errorMsg = '';

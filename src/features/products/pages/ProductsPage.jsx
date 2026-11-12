@@ -1,11 +1,19 @@
 import React, { useState } from 'react';
 import { ProductModal } from '../components/ProductModal';
 import { useProducts } from '../hooks/useProducts';
-import { createProduct, updateProduct, deleteProduct, restoreProduct } from '../services/productsService';
 import { Search, Plus } from 'lucide-react';
 
 export const ProductsPage = () => {
-  const { products, loading, error, refetch } = useProducts();
+  const {
+    products,
+    loading,
+    error,
+    refetch,
+    createProduct,
+    updateProduct,
+    deleteProduct,
+    restoreProduct,
+  } = useProducts();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('Todos');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -17,11 +25,11 @@ export const ProductsPage = () => {
       item.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.mediaUnit?.toLowerCase().includes(searchTerm.toLowerCase());
 
-    const isActivo = item.state === 'A';
+    const isActive = item.state === 'A';
     const matchesStatus =
       statusFilter === 'Todos' ||
-      (statusFilter === 'Activo' && isActivo) ||
-      (statusFilter === 'Inactivo' && !isActivo);
+      (statusFilter === 'Activo' && isActive) ||
+      (statusFilter === 'Inactivo' && !isActive);
 
     return matchesSearch && matchesStatus;
   });
@@ -39,7 +47,7 @@ export const ProductsPage = () => {
   const handleSaveProduct = async (payload) => {
     try {
       if (editingProduct) {
-        await updateProduct(editingProduct.id, payload);
+        await updateProduct(editingProduct.id || editingProduct._id, payload);
       } else {
         await createProduct(payload);
       }
@@ -59,7 +67,7 @@ export const ProductsPage = () => {
       } else {
         await restoreProduct(product.id);
       }
-      refetch();
+      await refetch();
     } catch (err) {
       console.error('Error al cambiar el estado del producto:', err);
     }
@@ -142,6 +150,15 @@ export const ProductsPage = () => {
                     Cargando productos desde Kubernetes...
                   </td>
                 </tr>
+              ) : error ? (
+                <tr>
+                  <td colSpan="11" className="py-8 text-center text-red-600 font-medium">
+                    {error}{' '}
+                    <button onClick={refetch} className="font-bold underline">
+                      Reintentar
+                    </button>
+                  </td>
+                </tr>
               ) : filteredProducts.length === 0 ? (
                 <tr>
                   <td colSpan="11" className="py-8 text-center text-gray-400 font-medium">
@@ -150,7 +167,7 @@ export const ProductsPage = () => {
                 </tr>
               ) : (
                 filteredProducts.map((item, index) => {
-                  const isActivo = item.state === 'A';
+                  const isActive = item.state === 'A';
                   return (
                     <tr key={item.id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="py-3 px-3 font-semibold text-gray-500">{index + 1}</td>
@@ -169,10 +186,10 @@ export const ProductsPage = () => {
                       <td className="py-3 px-3">
                         <span
                           className={`inline-block px-3 py-1 rounded-full text-[10px] font-bold uppercase ${
-                            isActivo ? 'bg-[#bbf7d0] text-[#166534]' : 'bg-[#fca5a5] text-[#991b1b]'
+                            isActive ? 'bg-[#bbf7d0] text-[#166534]' : 'bg-[#fca5a5] text-[#991b1b]'
                           }`}
                         >
-                          {isActivo ? 'ACTIVO' : 'INACTIVO'}
+                          {isActive ? 'ACTIVO' : 'INACTIVO'}
                         </span>
                       </td>
                       <td className="py-3 px-3">
@@ -186,12 +203,12 @@ export const ProductsPage = () => {
                           <button
                             onClick={() => handleDeleteOrToggle(item)}
                             className={`px-2.5 py-1 font-bold text-[10px] text-white rounded transition-colors ${
-                              isActivo
+                              isActive
                                 ? 'bg-[#ef4444] hover:bg-[#dc2626]'
                                 : 'bg-[#22c55e] hover:bg-[#16a34a]'
                             }`}
                           >
-                            {isActivo ? 'Eliminar' : 'Reactivar'}
+                            {isActive ? 'Eliminar' : 'Reactivar'}
                           </button>
                         </div>
                       </td>
@@ -204,12 +221,14 @@ export const ProductsPage = () => {
         </div>
       </div>
 
-      <ProductModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSave={handleSaveProduct}
-        productToEdit={editingProduct}
-      />
+      {isModalOpen && (
+        <ProductModal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          onSave={handleSaveProduct}
+          productToEdit={editingProduct}
+        />
+      )}
     </main>
   );
 };

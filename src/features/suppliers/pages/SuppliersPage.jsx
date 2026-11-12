@@ -1,11 +1,19 @@
 import React, { useState } from 'react';
 import { SupplierModal } from '../components/SupplierModal';
 import { useSuppliers } from '../hooks/useSuppliers';
-import { createSupplier, updateSupplier, deleteSupplier, restoreSupplier } from '../services/suppliersService';
 import { Search, Plus } from 'lucide-react';
 
 export const SuppliersPage = () => {
-  const { suppliers, loading, error, refetch } = useSuppliers();
+  const {
+    suppliers,
+    loading,
+    error,
+    refetch,
+    createSupplier,
+    updateSupplier,
+    deleteSupplier,
+    restoreSupplier,
+  } = useSuppliers();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('Todos');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -18,11 +26,11 @@ export const SuppliersPage = () => {
       item.ruc?.toLowerCase().includes(term) ||
       item.email?.toLowerCase().includes(term);
 
-    const isActivo = item.state === 'A';
+    const isActive = item.state === 'A';
     const matchesStatus =
       statusFilter === 'Todos' ||
-      (statusFilter === 'Activo' && isActivo) ||
-      (statusFilter === 'Inactivo' && !isActivo);
+      (statusFilter === 'Activo' && isActive) ||
+      (statusFilter === 'Inactivo' && !isActive);
 
     return matchesSearch && matchesStatus;
   });
@@ -45,7 +53,7 @@ export const SuppliersPage = () => {
         await createSupplier(payload);
       }
       setIsModalOpen(false);
-      refetch();
+      await refetch();
     } catch (err) {
       console.error('Error detallado del backend:', err.response?.data || err.message);
       const serverMessage = err.response?.data?.message || err.response?.data || err.message;
@@ -60,7 +68,7 @@ export const SuppliersPage = () => {
       } else {
         await restoreSupplier(supplier.id || supplier._id);
       }
-      refetch();
+      await refetch();
     } catch (err) {
       console.error('Error al cambiar el estado del proveedor:', err);
     }
@@ -140,6 +148,15 @@ export const SuppliersPage = () => {
                     Cargando proveedores...
                   </td>
                 </tr>
+              ) : error ? (
+                <tr>
+                  <td colSpan="8" className="py-8 text-center text-red-600 font-medium">
+                    {error}{' '}
+                    <button onClick={refetch} className="font-bold underline">
+                      Reintentar
+                    </button>
+                  </td>
+                </tr>
               ) : filteredSuppliers.length === 0 ? (
                 <tr>
                   <td colSpan="8" className="py-8 text-center text-gray-400 font-medium">
@@ -148,7 +165,7 @@ export const SuppliersPage = () => {
                 </tr>
               ) : (
                 filteredSuppliers.map((item, index) => {
-                  const isActivo = item.state === 'A';
+                  const isActive = item.state === 'A';
                   return (
                     <tr key={item.id || item._id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="py-3 px-3 font-semibold text-gray-500">{index + 1}</td>
@@ -160,10 +177,10 @@ export const SuppliersPage = () => {
                       <td className="py-3 px-3">
                         <span
                           className={`inline-block px-3 py-1 rounded-full text-[10px] font-bold uppercase ${
-                            isActivo ? 'bg-[#bbf7d0] text-[#166534]' : 'bg-[#fca5a5] text-[#991b1b]'
+                            isActive ? 'bg-[#bbf7d0] text-[#166534]' : 'bg-[#fca5a5] text-[#991b1b]'
                           }`}
                         >
-                          {isActivo ? 'ACTIVO' : 'INACTIVO'}
+                          {isActive ? 'ACTIVO' : 'INACTIVO'}
                         </span>
                       </td>
                       <td className="py-3 px-3">
@@ -177,12 +194,12 @@ export const SuppliersPage = () => {
                           <button
                             onClick={() => handleDeleteOrToggle(item)}
                             className={`px-2.5 py-1 font-bold text-[10px] text-white rounded transition-colors ${
-                              isActivo
+                              isActive
                                 ? 'bg-[#ef4444] hover:bg-[#dc2626]'
                                 : 'bg-[#22c55e] hover:bg-[#16a34a]'
                             }`}
                           >
-                            {isActivo ? 'Eliminar' : 'Reactivar'}
+                            {isActive ? 'Eliminar' : 'Reactivar'}
                           </button>
                         </div>
                       </td>
@@ -195,12 +212,14 @@ export const SuppliersPage = () => {
         </div>
       </div>
 
-      <SupplierModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSave={handleSaveSupplier}
-        supplierToEdit={editingSupplier}
-      />
+      {isModalOpen && (
+        <SupplierModal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          onSave={handleSaveSupplier}
+          supplierToEdit={editingSupplier}
+        />
+      )}
     </main>
   );
 };
