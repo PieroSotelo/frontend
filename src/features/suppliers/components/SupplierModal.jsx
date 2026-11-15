@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
+import { useAccessibleDialog } from '../../../shared/hooks/useAccessibleDialog';
 
 const emptyFormState = {
  commercialName: '',
@@ -25,28 +27,33 @@ export const SupplierModal = ({ isOpen, onClose, onSave, supplierToEdit }) => {
  const [formData, setFormData] = useState(() => createInitialFormState(supplierToEdit));
  const [errors, setErrors] = useState({});
  const [touched, setTouched] = useState({});
+ const [saving, setSaving] = useState(false);
+ const [submitError, setSubmitError] = useState('');
+ const savingRef = useRef(false);
+ const dialogRef = useAccessibleDialog(isOpen, onClose);
 
   const validateField = (name, value) => {
     let errorMsg = '';
+    const trimmedValue = value.trim();
     
     if (name === 'commercialName') {
-      if (!value.trim()) {
+      if (!trimmedValue) {
         errorMsg = 'El nombre comercial es obligatorio.';
       }
     }
     if (name === 'ruc') {
-      if (!value.trim()) {
-        errorMsg = 'El RUC es obligatorio.';
+      if (!/^\d{11}$/.test(trimmedValue)) {
+        errorMsg = 'El RUC debe contener exactamente 11 dígitos.';
       }
     }
     if (name === 'email') {
-      if (value && !/\S+@\S+\.\S+/.test(value)) {
+      if (trimmedValue && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedValue)) {
         errorMsg = 'Formato de correo inválido.';
       }
     }
     if (name === 'phone') {
-      if (!value.trim()) {
-        errorMsg = 'El teléfono es obligatorio.';
+      if (!/^\d{9}$/.test(trimmedValue)) {
+        errorMsg = 'El teléfono debe contener exactamente 9 dígitos.';
       }
     }
 
@@ -59,6 +66,7 @@ export const SupplierModal = ({ isOpen, onClose, onSave, supplierToEdit }) => {
     setTouched((prev) => ({ ...prev, [name]: true }));
     const fieldError = validateField(name, value);
     setErrors((prev) => ({ ...prev, [name]: fieldError }));
+    setSubmitError('');
   };
 
   const validateAll = () => {
@@ -81,98 +89,137 @@ export const SupplierModal = ({ isOpen, onClose, onSave, supplierToEdit }) => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!validateAll()) return;
+    if (savingRef.current || !validateAll()) return;
 
-    onSave(formData);
+    savingRef.current = true;
+    setSaving(true);
+    setSubmitError('');
+    try {
+      await onSave(formData);
+    } catch (error) {
+      setSubmitError(getApiErrorMessage(error, 'No se pudo guardar el proveedor. Verifica los datos e inténtalo nuevamente.'));
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   };
 
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden border border-gray-100">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="supplier-modal-title"
+        tabIndex="-1"
+        className="bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden border border-gray-100"
+      >
         <div className="flex justify-between items-center px-6 py-4 border-b border-gray-100">
-          <h2 className="text-base font-bold text-gray-800">
+          <h2 id="supplier-modal-title" className="text-base font-bold text-gray-800">
             {supplierToEdit ? 'Editar Proveedor' : 'Crear Nuevo Proveedor'}
           </h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition-colors">
+          <button type="button" onClick={onClose} aria-label="Cerrar formulario de proveedor" className="text-gray-400 hover:text-gray-600 transition-colors">
             <X size={20} />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {submitError && (
+            <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+              {submitError}
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">Nombre Comercial</label>
+              <label htmlFor="supplier-commercial-name" className="block text-xs font-bold text-gray-700 mb-1">Nombre Comercial</label>
               <input
+                id="supplier-commercial-name"
                 type="text"
                 name="commercialName"
                 value={formData.commercialName}
                 onChange={handleChange}
+                aria-invalid={Boolean(touched.commercialName && errors.commercialName)}
+                aria-describedby={touched.commercialName && errors.commercialName ? 'supplier-commercial-name-error' : undefined}
                 className={`w-full text-xs p-2.5 rounded-lg border ${
                   touched.commercialName && errors.commercialName ? 'border-red-500 bg-red-50' : 'border-gray-200'
                 } focus:outline-none focus:border-[#609b2e]`}
               />
               {touched.commercialName && errors.commercialName && (
-                <p className="text-[10px] font-bold text-red-500 mt-1">{errors.commercialName}</p>
+                <p id="supplier-commercial-name-error" className="text-[10px] font-bold text-red-500 mt-1">{errors.commercialName}</p>
               )}
             </div>
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">RUC</label>
+              <label htmlFor="supplier-ruc" className="block text-xs font-bold text-gray-700 mb-1">RUC</label>
               <input
+                id="supplier-ruc"
                 type="text"
                 name="ruc"
+                inputMode="numeric"
+                maxLength={11}
                 value={formData.ruc}
                 onChange={handleChange}
+                aria-invalid={Boolean(touched.ruc && errors.ruc)}
+                aria-describedby={touched.ruc && errors.ruc ? 'supplier-ruc-error' : undefined}
                 className={`w-full text-xs p-2.5 rounded-lg border ${
                   touched.ruc && errors.ruc ? 'border-red-500 bg-red-50' : 'border-gray-200'
                 } focus:outline-none focus:border-[#609b2e]`}
               />
               {touched.ruc && errors.ruc && (
-                <p className="text-[10px] font-bold text-red-500 mt-1">{errors.ruc}</p>
+                <p id="supplier-ruc-error" className="text-[10px] font-bold text-red-500 mt-1">{errors.ruc}</p>
               )}
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">Teléfono</label>
+              <label htmlFor="supplier-phone" className="block text-xs font-bold text-gray-700 mb-1">Teléfono</label>
               <input
-                type="text"
+                id="supplier-phone"
+                type="tel"
                 name="phone"
+                inputMode="numeric"
+                maxLength={9}
                 value={formData.phone}
                 onChange={handleChange}
+                aria-invalid={Boolean(touched.phone && errors.phone)}
+                aria-describedby={touched.phone && errors.phone ? 'supplier-phone-error' : undefined}
                 className={`w-full text-xs p-2.5 rounded-lg border ${
                   touched.phone && errors.phone ? 'border-red-500 bg-red-50' : 'border-gray-200'
                 } focus:outline-none focus:border-[#609b2e]`}
               />
               {touched.phone && errors.phone && (
-                <p className="text-[10px] font-bold text-red-500 mt-1">{errors.phone}</p>
+                <p id="supplier-phone-error" className="text-[10px] font-bold text-red-500 mt-1">{errors.phone}</p>
               )}
             </div>
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">Email</label>
+              <label htmlFor="supplier-email" className="block text-xs font-bold text-gray-700 mb-1">Email</label>
               <input
+                id="supplier-email"
                 type="email"
                 name="email"
                 value={formData.email}
                 onChange={handleChange}
+                aria-invalid={Boolean(touched.email && errors.email)}
+                aria-describedby={touched.email && errors.email ? 'supplier-email-error' : undefined}
                 className={`w-full text-xs p-2.5 rounded-lg border ${
                   touched.email && errors.email ? 'border-red-500 bg-red-50' : 'border-gray-200'
                 } focus:outline-none focus:border-[#609b2e]`}
               />
               {touched.email && errors.email && (
-                <p className="text-[10px] font-bold text-red-500 mt-1">{errors.email}</p>
+                <p id="supplier-email-error" className="text-[10px] font-bold text-red-500 mt-1">{errors.email}</p>
               )}
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">Código Ubigeo</label>
+              <label htmlFor="supplier-ubigeo" className="block text-xs font-bold text-gray-700 mb-1">Código Ubigeo</label>
               <input
+                id="supplier-ubigeo"
                 type="text"
                 name="ubigeoCode"
                 value={formData.ubigeoCode}
@@ -183,8 +230,9 @@ export const SupplierModal = ({ isOpen, onClose, onSave, supplierToEdit }) => {
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">Dirección</label>
+              <label htmlFor="supplier-address" className="block text-xs font-bold text-gray-700 mb-1">Dirección</label>
               <input
+                id="supplier-address"
                 type="text"
                 name="address"
                 value={formData.address}
@@ -200,15 +248,17 @@ export const SupplierModal = ({ isOpen, onClose, onSave, supplierToEdit }) => {
             <button
               type="button"
               onClick={onClose}
+              disabled={saving}
               className="px-4 py-2 text-xs font-semibold text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-xs font-semibold text-white bg-[#609b2e] rounded-lg hover:bg-[#4d7c24] transition-colors cursor-pointer"
+              disabled={saving}
+              className="px-4 py-2 text-xs font-semibold text-white bg-[#609b2e] rounded-lg hover:bg-[#4d7c24] transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-60"
             >
-              {supplierToEdit ? 'Guardar Cambios' : 'Crear Proveedor'}
+              {saving ? 'Guardando...' : supplierToEdit ? 'Guardar Cambios' : 'Crear Proveedor'}
             </button>
           </div>
         </form>

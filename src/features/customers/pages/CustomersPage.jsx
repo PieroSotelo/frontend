@@ -1,7 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Search } from 'lucide-react';
+import { Download, Plus, Search } from 'lucide-react';
+import { exportPersonsExcel } from '../../../shared/api/clientApi';
 import { CustomerModal } from '../components/CustomerModal';
+import { PersonAnalyticsDashboard } from '../components/PersonAnalyticsDashboard';
 import { useCustomers } from '../hooks/useCustomers';
+import { ACTIVE_STATE, INACTIVE_STATE } from '../../../shared/constants/domain';
 
 const getApiErrorMessage = (error) => {
   const message = error?.response?.data?.message ?? error?.response?.data;
@@ -26,6 +29,8 @@ export const CustomersPage = () => {
   const [statusFilter, setStatusFilter] = useState('Todos');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPerson, setEditingPerson] = useState(null);
+  const [exporting, setExporting] = useState(false);
+  const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0);
 
   const filteredPersons = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
@@ -41,8 +46,8 @@ export const CustomersPage = () => {
         person.role?.toLowerCase().includes(term);
       const matchesStatus =
         statusFilter === 'Todos' ||
-        (statusFilter === 'Activos' && person.state === 'A') ||
-        (statusFilter === 'Inactivos' && person.state === 'I');
+        (statusFilter === 'Activos' && person.state === ACTIVE_STATE) ||
+        (statusFilter === 'Inactivos' && person.state === INACTIVE_STATE);
       return matchesSearch && matchesStatus;
     });
   }, [persons, searchTerm, statusFilter]);
@@ -70,10 +75,11 @@ export const CustomersPage = () => {
     }
     closeModal();
     await refetch();
+    setAnalyticsRefreshKey((key) => key + 1);
   };
 
   const handleStateChange = async (person) => {
-    const isActive = person.state === 'A';
+    const isActive = person.state === ACTIVE_STATE;
     if (isActive && !window.confirm('¿Estás seguro de que deseas desactivar esta persona?')) return;
 
     setActionError('');
@@ -84,30 +90,63 @@ export const CustomersPage = () => {
         await restorePerson(person.id || person._id);
       }
       await refetch();
+      setAnalyticsRefreshKey((key) => key + 1);
     } catch (error) {
       console.error('Error al cambiar el estado de la persona:', error);
       setActionError(getApiErrorMessage(error));
     }
   };
 
+  const handleExport = async () => {
+    setActionError('');
+    setExporting(true);
+    try {
+      const file = await exportPersonsExcel();
+      const downloadUrl = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.download = 'personas.xlsx';
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+    } catch (error) {
+      console.error('Error al exportar personas:', error);
+      setActionError(getApiErrorMessage(error));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <main className="w-full max-w-full space-y-6 p-6 md:p-8">
-      <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
-        <span className="mb-2 inline-block rounded-full bg-[#86efac]/40 px-3 py-1 text-[10px] font-extrabold uppercase text-[#1f3814]">
-          MÓDULO ACTIVO
-        </span>
-        <h1 className="text-xl font-bold text-gray-900">Módulo de Personas</h1>
-        <p className="mt-1 text-xs font-medium text-gray-500">
-          Gestión y administración de las personas de la empresa
-        </p>
+      <section className="flex flex-col gap-4 rounded-xl border border-gray-100 bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <span className="mb-2 inline-block rounded-full bg-[#86efac]/40 px-3 py-1 text-[10px] font-extrabold uppercase text-[#1f3814]">
+            MÓDULO ACTIVO
+          </span>
+          <h1 className="text-xl font-bold text-gray-900">Gestión de Personas</h1>
+          <p className="mt-1 text-xs font-medium text-gray-500">
+            Indicadores analíticos y administración de personas
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void handleExport()}
+          disabled={exporting}
+          className="flex cursor-pointer items-center gap-2 self-start rounded-lg bg-[#609b2e] px-4 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#4d7c24] disabled:cursor-wait disabled:opacity-60 sm:self-auto"
+        >
+          <Download size={15} />
+          {exporting ? 'EXPORTANDO...' : 'EXPORTAR PERSONAS'}
+        </button>
       </section>
+
+      <PersonAnalyticsDashboard refreshKey={analyticsRefreshKey} />
 
       <section className="space-y-4 rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-          <h2 className="text-base font-bold text-gray-800">Gestión de Personas</h2>
+          <h2 className="text-base font-bold text-gray-800">Directorio de Personas</h2>
           <button
             onClick={openCreate}
-            className="flex cursor-pointer items-center gap-2 rounded-lg bg-[#6366f1] px-4 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#4f46e5]"
+            className="flex cursor-pointer items-center gap-2 rounded-lg bg-[#609b2e] px-4 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#4d7c24]"
           >
             <Plus size={16} />
             NUEVA PERSONA
@@ -169,15 +208,35 @@ export const CustomersPage = () => {
               {loading ? (
                 <tr><td colSpan="8" className="py-8 text-center font-medium text-gray-400">Cargando personas...</td></tr>
               ) : filteredPersons.length === 0 ? (
-                <tr><td colSpan="8" className="py-8 text-center font-medium text-gray-400">No se encontraron personas registradas.</td></tr>
+                <tr>
+                  <td colSpan="8" className="py-8 text-center font-medium text-gray-400">
+                    {searchTerm || statusFilter !== 'Todos'
+                      ? (
+                        <>
+                          No hay personas que coincidan con los filtros.
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSearchTerm('');
+                              setStatusFilter('Todos');
+                            }}
+                            className="ml-2 font-bold underline"
+                          >
+                            Limpiar filtros
+                          </button>
+                        </>
+                      )
+                      : 'No hay personas registradas.'}
+                  </td>
+                </tr>
               ) : (
                 filteredPersons.map((person, index) => {
-                  const isActive = person.state === 'A';
+                  const isActive = person.state === ACTIVE_STATE;
                   const lastName = person.last_name || person.lastName || '';
                   const documentType = person.document_type || person.documentType || '';
                   const documentNumber = person.document_number || person.documentNumber || '';
                   return (
-                    <tr key={person.id || person._id || index} className="transition-colors hover:bg-gray-50/50">
+                    <tr key={person.id || person._id || `${documentNumber}-${person.name || index}`} className="transition-colors hover:bg-gray-50/50">
                       <td className="px-3 py-3 font-semibold text-gray-500">{index + 1}</td>
                       <td className="px-3 py-3 font-bold text-gray-900">{person.name} {lastName}</td>
                       <td className="px-3 py-3 text-gray-700">{documentType} {documentNumber}</td>

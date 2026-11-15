@@ -4,6 +4,7 @@ import {
   Package, 
   Users, 
   Truck, 
+  Warehouse,
   TrendingUp, 
   ArrowLeftRight, 
   Boxes, 
@@ -16,20 +17,21 @@ export const Sidebar = ({ activeView, onNavigate }) => {
     { label: 'Productos', icon: Package, view: 'products' },
     { label: 'Personas', icon: Users, view: 'persons' },
     { label: 'Proveedores', icon: Truck, view: 'suppliers' },
+    { label: 'Almacenes', icon: Warehouse, view: 'warehouses' },
     { label: 'Ventas', icon: TrendingUp, view: 'sales' },
     { label: 'Movimiento de Stock', icon: ArrowLeftRight, view: 'stock_movement' },
     { label: 'Stock', icon: Boxes, view: 'stock' },
   ];
 
   return (
-    <aside className="w-64 bg-[#213a17] text-white flex flex-col justify-between p-4 min-h-screen flex-shrink-0">
+    <aside className="w-16 shrink-0 bg-[#213a17] p-2 text-white sm:w-20 sm:p-3 lg:w-64 lg:p-4">
       <div>
         {/* Encabezado Logo / Título */}
-        <div className="flex items-center gap-3 pb-4 mb-6 border-b border-white/20">
+        <div className="mb-6 flex items-center justify-center gap-3 border-b border-white/20 pb-4 lg:justify-start">
           <div className="w-9 h-9 bg-[#86efac] rounded flex items-center justify-center font-bold text-[#213a17] text-xs">
             LQA
           </div>
-          <div>
+          <div className="hidden lg:block">
             <p className="text-[10px] text-gray-300 uppercase tracking-widest font-semibold">PANEL PRINCIPAL</p>
             <h1 className="text-sm font-bold leading-tight">Los Queens Agro</h1>
           </div>
@@ -37,21 +39,23 @@ export const Sidebar = ({ activeView, onNavigate }) => {
 
         {/* Menú de Navegación */}
         <nav className="space-y-1">
-          {menuItems.map((item, index) => {
+          {menuItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeView === item.view;
             return (
               <button
-                key={index}
+                key={item.view}
                 onClick={() => onNavigate(item.view)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                aria-label={item.label}
+                title={item.label}
+                className={`flex w-full cursor-pointer items-center justify-center gap-3 rounded-lg px-2 py-2.5 text-xs font-semibold transition-colors lg:justify-start lg:px-3 ${
                   isActive
                     ? 'bg-[#609b2e] text-white shadow'
                     : 'text-gray-200 hover:bg-white/10'
                 }`}
               >
                 <Icon size={18} />
-                <span>{item.label}</span>
+                <span className="hidden lg:inline">{item.label}</span>
               </button>
             );
           })}
@@ -60,9 +64,9 @@ export const Sidebar = ({ activeView, onNavigate }) => {
 
       {/* Botón Cerrar Sesión */}
       <div className="pt-4 border-t border-white/20">
-        <button className="flex items-center gap-2 text-red-400 hover:text-red-300 text-xs font-semibold px-2 py-2 w-full transition-colors cursor-pointer">
+        <button aria-label="Cerrar sesión" title="Cerrar sesión" className="flex w-full cursor-pointer items-center justify-center gap-2 px-2 py-2 text-xs font-semibold text-red-400 transition-colors hover:text-red-300 lg:justify-start">
           <LogOut size={18} />
-          <span>Cerrar Sesión</span>
+          <span className="hidden lg:inline">Cerrar Sesión</span>
         </button>
       </div>
     </aside>

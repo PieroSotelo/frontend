@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { getCategories, getSuppliers } from '../services/productsService'
 import type { Category, Supplier } from '../../../shared/types/api'
 import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage'
@@ -8,10 +8,12 @@ export const useProductOptions = (isOpen: boolean) => {
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [loadingOptions, setLoadingOptions] = useState(isOpen)
   const [error, setError] = useState<string | null>(null)
+  const requestId = useRef(0)
 
   const fetchOptions = useCallback(async () => {
     if (!isOpen) return
 
+    const currentRequestId = ++requestId.current
     setLoadingOptions(true)
     setError(null)
     try {
@@ -19,6 +21,7 @@ export const useProductOptions = (isOpen: boolean) => {
         getCategories(),
         getSuppliers(),
       ])
+      if (currentRequestId !== requestId.current) return
 
       const errors: string[] = []
 
@@ -40,12 +43,15 @@ export const useProductOptions = (isOpen: boolean) => {
 
       if (errors.length > 0) setError(errors.join(' '))
     } finally {
-      setLoadingOptions(false)
+      if (currentRequestId === requestId.current) setLoadingOptions(false)
     }
   }, [isOpen])
 
   useEffect(() => {
     void fetchOptions()
+    return () => {
+      requestId.current += 1
+    }
   }, [fetchOptions])
 
   return { categories, suppliers, loadingOptions, error, retry: fetchOptions }

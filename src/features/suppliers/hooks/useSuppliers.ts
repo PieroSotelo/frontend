@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createSupplier as createSupplierRequest,
   deleteSupplier as deleteSupplierRequest,
@@ -13,30 +13,39 @@ export const useSuppliers = () => {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const requestId = useRef(0);
 
   const loadSuppliers = useCallback(async () => {
+    const currentRequestId = ++requestId.current;
     try {
       const data = await getSuppliers();
+      if (currentRequestId !== requestId.current) return false;
       // Filtrar el registro ficticio con id 'string' si existe
       const validSuppliers = data.filter((supplier) => supplier.id !== 'string' && supplier._id !== 'string');
       setSuppliers(validSuppliers);
       setError(null);
+      return true;
     } catch (err) {
+      if (currentRequestId !== requestId.current) return false;
       console.error('Error al obtener proveedores desde la API:', err);
       setError(getApiErrorMessage(err, 'No se pudo cargar la lista de proveedores.'));
+      return false;
     } finally {
-      setLoading(false);
+      if (currentRequestId === requestId.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void loadSuppliers();
+    return () => {
+      requestId.current += 1;
+    };
   }, [loadSuppliers]);
 
   const refetch = useCallback(async () => {
     setLoading(true);
     setError(null);
-    await loadSuppliers();
+    return loadSuppliers();
   }, [loadSuppliers]);
 
   return {

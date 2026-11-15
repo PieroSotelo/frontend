@@ -1,13 +1,8 @@
 import React from 'react';
+import { ACTIVE_STATE } from '../constants/domain';
+import { formatDate } from '../utils/formatters';
 
-export const RecentTable = ({ records = [], loading, error }) => {
-  // Función helper para mandar la fecha formateada
-  const formatDate = (isoString) => {
-    if (!isoString) return '18 Jun 2026';
-    const date = new Date(isoString);
-    return date.toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
-  };
-
+export const RecentTable = ({ records = [], loading, error, onRetry }) => {
   //Función helper para determinar la categoría por nombre
   const getProductType = (name = '') => {
     const lowerName = name.toLowerCase();
@@ -29,8 +24,13 @@ export const RecentTable = ({ records = [], loading, error }) => {
 
   if (error) {
     return (
-      <div className="bg-red-50 text-red-600 rounded-xl p-4 shadow-sm border border-red-200 text-xs font-semibold">
+      <div role="alert" className="bg-red-50 text-red-600 rounded-xl p-4 shadow-sm border border-red-200 text-xs font-semibold">
         {error}
+        {onRetry && (
+          <button onClick={onRetry} className="ml-3 font-bold underline">
+            Reintentar
+          </button>
+        )}
       </div>
     );
   }
@@ -58,7 +58,7 @@ export const RecentTable = ({ records = [], loading, error }) => {
             ) : (
               records.map((item) => {
                 const productType = getProductType(item.name);
-                const isActive = item.state === 'A';
+                const isActive = item.state === ACTIVE_STATE;
 
                 return (
                   <tr key={item.id} className="hover:bg-gray-50/50 transition-colors">

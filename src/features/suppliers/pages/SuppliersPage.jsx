@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import { SupplierModal } from '../components/SupplierModal';
+import { SupplierAnalyticsDashboard } from '../components/SupplierAnalyticsDashboard';
 import { useSuppliers } from '../hooks/useSuppliers';
 import { Search, Plus } from 'lucide-react';
+import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
+import { ACTIVE_STATE } from '../../../shared/constants/domain';
 
 export const SuppliersPage = () => {
   const {
@@ -18,6 +21,9 @@ export const SuppliersPage = () => {
   const [statusFilter, setStatusFilter] = useState('Todos');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState(null);
+  const [actionError, setActionError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+  const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0);
 
   const filteredSuppliers = (suppliers || []).filter((item) => {
     const term = searchTerm.toLowerCase();
@@ -26,7 +32,7 @@ export const SuppliersPage = () => {
       item.ruc?.toLowerCase().includes(term) ||
       item.email?.toLowerCase().includes(term);
 
-    const isActive = item.state === 'A';
+    const isActive = item.state === ACTIVE_STATE;
     const matchesStatus =
       statusFilter === 'Todos' ||
       (statusFilter === 'Activo' && isActive) ||
@@ -46,31 +52,47 @@ export const SuppliersPage = () => {
   };
 
   const handleSaveSupplier = async (payload) => {
-    try {
-      if (editingSupplier) {
-        await updateSupplier(editingSupplier.id || editingSupplier._id, payload);
-      } else {
-        await createSupplier(payload);
-      }
-      setIsModalOpen(false);
-      await refetch();
-    } catch (err) {
-      console.error('Error detallado del backend:', err.response?.data || err.message);
-      const serverMessage = err.response?.data?.message || err.response?.data || err.message;
-      alert(`Error al guardar en el servidor: ${JSON.stringify(serverMessage)}`);
+    setActionError('');
+    setSuccessMessage('');
+    if (editingSupplier) {
+      await updateSupplier(editingSupplier.id || editingSupplier._id, payload);
+    } else {
+      await createSupplier(payload);
     }
+
+    setIsModalOpen(false);
+    const refreshed = await refetch();
+    setAnalyticsRefreshKey((key) => key + 1);
+    setSuccessMessage(
+      refreshed
+        ? `Proveedor ${editingSupplier ? 'actualizado' : 'creado'} correctamente.`
+        : 'Proveedor guardado, pero no se pudo actualizar la lista. Reintenta la carga.',
+    );
   };
 
   const handleDeleteOrToggle = async (supplier) => {
+    const isActive = supplier.state === ACTIVE_STATE;
+    const supplierName = supplier.commercialName || 'este proveedor';
+    if (isActive && !window.confirm(`¿Estás seguro de que deseas desactivar ${supplierName}?`)) return;
+
+    setActionError('');
+    setSuccessMessage('');
     try {
-      if (supplier.state === 'A') {
+      if (isActive) {
         await deleteSupplier(supplier.id || supplier._id);
       } else {
         await restoreSupplier(supplier.id || supplier._id);
       }
-      await refetch();
-    } catch (err) {
-      console.error('Error al cambiar el estado del proveedor:', err);
+      const refreshed = await refetch();
+      setAnalyticsRefreshKey((key) => key + 1);
+      setSuccessMessage(
+        refreshed
+          ? `Proveedor ${isActive ? 'desactivado' : 'reactivado'} correctamente.`
+          : 'La operación se completó, pero no se pudo actualizar la lista. Reintenta la carga.',
+      );
+    } catch (error) {
+      console.error('Error al cambiar el estado del proveedor:', error);
+      setActionError(getApiErrorMessage(error, 'No se pudo cambiar el estado del proveedor.'));
     }
   };
 
@@ -87,13 +109,25 @@ export const SuppliersPage = () => {
         </p>
       </div>
 
+      <SupplierAnalyticsDashboard refreshKey={analyticsRefreshKey} />
+
       {/* Tabla CRUD */}
       <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 space-y-4">
+        {actionError && (
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+            {actionError}
+          </div>
+        )}
+        {successMessage && (
+          <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-xs font-medium text-green-700">
+            {successMessage}
+          </div>
+        )}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <h2 className="text-base font-bold text-gray-800">Gestión de Proveedores</h2>
           <button
             onClick={handleOpenCreate}
-            className="flex items-center gap-2 bg-[#6366f1] text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-[#4f46e5] transition-colors shadow-sm cursor-pointer"
+            className="flex items-center gap-2 bg-[#609b2e] text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-[#4d7c24] transition-colors shadow-sm cursor-pointer"
           >
             <Plus size={16} />
             NUEVO PROVEEDOR
@@ -105,6 +139,7 @@ export const SuppliersPage = () => {
           <div className="relative flex-1">
             <Search size={16} className="absolute left-3 top-2.5 text-gray-400" />
             <input
+              aria-label="Buscar proveedores"
               type="text"
               placeholder="Buscar por nombre, RUC, email..."
               value={searchTerm}
@@ -113,8 +148,9 @@ export const SuppliersPage = () => {
             />
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-gray-500">Estado:</span>
+            <label htmlFor="supplier-status-filter" className="text-xs font-bold text-gray-500">Estado:</label>
             <select
+              id="supplier-status-filter"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="bg-white text-xs py-2 px-3 rounded-lg border border-gray-200 font-semibold focus:outline-none focus:border-[#609b2e]"
@@ -160,12 +196,28 @@ export const SuppliersPage = () => {
               ) : filteredSuppliers.length === 0 ? (
                 <tr>
                   <td colSpan="8" className="py-8 text-center text-gray-400 font-medium">
-                    No se encontraron proveedores registrados.
+                    {searchTerm || statusFilter !== 'Todos'
+                      ? (
+                        <>
+                          No hay proveedores que coincidan con los filtros.
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSearchTerm('');
+                              setStatusFilter('Todos');
+                            }}
+                            className="ml-2 font-bold underline"
+                          >
+                            Limpiar filtros
+                          </button>
+                        </>
+                      )
+                      : 'No hay proveedores registrados.'}
                   </td>
                 </tr>
               ) : (
                 filteredSuppliers.map((item, index) => {
-                  const isActive = item.state === 'A';
+                  const isActive = item.state === ACTIVE_STATE;
                   return (
                     <tr key={item.id || item._id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="py-3 px-3 font-semibold text-gray-500">{index + 1}</td>

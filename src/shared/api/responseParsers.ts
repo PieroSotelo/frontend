@@ -1,4 +1,15 @@
-import type { Category, EntityId, Person, Product, Supplier } from '../types/api'
+import type {
+  Category,
+  EntityId,
+  Person,
+  Product,
+  SaleOrder,
+  SaleOrderItem,
+  Stock,
+  StockMovement,
+  Supplier,
+  Warehouse,
+} from '../types/api'
 
 type JsonObject = Record<string, unknown>
 type OptionalStringField = string | null | undefined
@@ -64,6 +75,19 @@ const optionalNumber = (
   return invalidContract(endpoint, `${path}.${field}`, 'un número finito')
 }
 
+const optionalNumericId = (
+  object: JsonObject,
+  field: string,
+  endpoint: string,
+  path: string,
+): number | undefined => {
+  const value = object[field]
+  if (value === undefined) return undefined
+  if (typeof value === 'number' && Number.isInteger(value)) return value
+  if (typeof value === 'string' && /^\d+$/.test(value)) return Number(value)
+  return invalidContract(endpoint, `${path}.${field}`, 'un identificador numérico')
+}
+
 const ensureIdentified = (
   object: JsonObject,
   id: EntityId | undefined,
@@ -124,6 +148,22 @@ const parseSupplier = (value: unknown, endpoint: string, path: string): Supplier
   }
 }
 
+const parseWarehouse = (value: unknown, endpoint: string, path: string): Warehouse => {
+  const object = asObject(value, endpoint, path)
+  const id = optionalId(object, 'id', endpoint, path)
+  const mongoId = optionalString(object, '_id', endpoint, path)
+  ensureIdentified(object, id, endpoint, path)
+
+  return {
+    id,
+    _id: mongoId ?? undefined,
+    name: optionalString(object, 'name', endpoint, path),
+    address: optionalString(object, 'address', endpoint, path),
+    ubigeoCode: optionalString(object, 'ubigeoCode', endpoint, path),
+    state: optionalString(object, 'state', endpoint, path),
+  }
+}
+
 const parsePerson = (value: unknown, endpoint: string, path: string): Person => {
   const object = asObject(value, endpoint, path)
   const id = optionalId(object, 'id', endpoint, path)
@@ -177,6 +217,78 @@ const parseCategory = (value: unknown, endpoint: string, path: string): Category
   }
 }
 
+const parseSaleOrderItem = (value: unknown, endpoint: string, path: string): SaleOrderItem => {
+  const object = asObject(value, endpoint, path)
+  return {
+    id: optionalNumericId(object, 'id', endpoint, path),
+    productId: optionalId(object, 'productId', endpoint, path),
+    quantity: optionalNumber(object, 'quantity', endpoint, path),
+    unitPrice: optionalNumber(object, 'unitPrice', endpoint, path),
+    subTotal: optionalNumber(object, 'subTotal', endpoint, path),
+  }
+}
+
+const parseSaleOrder = (value: unknown, endpoint: string, path: string): SaleOrder => {
+  const object = asObject(value, endpoint, path)
+  const id = optionalNumericId(object, 'id', endpoint, path)
+  if (id === undefined) invalidContract(endpoint, `${path}.id`, 'un identificador numérico')
+  const rawItems = object.items
+  if (rawItems !== undefined && rawItems !== null && !Array.isArray(rawItems)) {
+    invalidContract(endpoint, `${path}.items`, 'un arreglo o null')
+  }
+  const items: SaleOrderItem[] | null | undefined = Array.isArray(rawItems)
+    ? rawItems.map((item, index) => parseSaleOrderItem(item, endpoint, `${path}.items[${index}]`))
+    : rawItems === null
+      ? null
+      : undefined
+  return {
+    id,
+    personId: optionalId(object, 'personId', endpoint, path),
+    warehouseId: optionalId(object, 'warehouseId', endpoint, path),
+    saleOrderDate: optionalString(object, 'saleOrderDate', endpoint, path),
+    status: optionalString(object, 'status', endpoint, path),
+    total: optionalNumber(object, 'total', endpoint, path),
+    deliveryType: optionalString(object, 'deliveryType', endpoint, path),
+    paymentMethod: optionalString(object, 'paymentMethod', endpoint, path),
+    notes: optionalString(object, 'notes', endpoint, path),
+    items,
+  }
+}
+
+const parseStock = (value: unknown, endpoint: string, path: string): Stock => {
+  const object = asObject(value, endpoint, path)
+  const id = optionalNumericId(object, 'id', endpoint, path)
+  if (id === undefined) invalidContract(endpoint, `${path}.id`, 'un identificador numérico')
+  return {
+    id,
+    productId: optionalId(object, 'productId', endpoint, path),
+    warehouseId: optionalId(object, 'warehouseId', endpoint, path),
+    quantity: optionalNumber(object, 'quantity', endpoint, path),
+    lastUpdate: optionalString(object, 'lastUpdate', endpoint, path),
+    status: optionalString(object, 'status', endpoint, path),
+  }
+}
+
+const parseStockMovement = (value: unknown, endpoint: string, path: string): StockMovement => {
+  const object = asObject(value, endpoint, path)
+  const id = optionalNumericId(object, 'id', endpoint, path)
+  if (id === undefined) invalidContract(endpoint, `${path}.id`, 'un identificador numérico')
+  const rawOrderDetailsId = object.orderDetailsId
+  return {
+    id,
+    orderDetailsId: rawOrderDetailsId === null
+      ? null
+      : optionalNumericId(object, 'orderDetailsId', endpoint, path) ?? null,
+    movementType: optionalString(object, 'movementType', endpoint, path),
+    quantity: optionalNumber(object, 'quantity', endpoint, path),
+    reason: optionalString(object, 'reason', endpoint, path),
+    movementDate: optionalString(object, 'movementDate', endpoint, path),
+    personId: optionalRelatedId(object, 'personId', endpoint, path),
+    productId: optionalId(object, 'productId', endpoint, path),
+    warehouseId: optionalId(object, 'warehouseId', endpoint, path),
+  }
+}
+
 const parseList = <T>(
   value: unknown,
   endpoint: string,
@@ -197,6 +309,30 @@ export const parseSuppliers = (value: unknown, endpoint: string): Supplier[] =>
 
 export const parseSupplierResponse = (value: unknown, endpoint: string): Supplier =>
   parseSupplier(value, endpoint, 'response.data')
+
+export const parseWarehouses = (value: unknown, endpoint: string): Warehouse[] =>
+  parseList(value, endpoint, parseWarehouse)
+
+export const parseWarehouseResponse = (value: unknown, endpoint: string): Warehouse =>
+  parseWarehouse(value, endpoint, 'response.data')
+
+export const parseSaleOrders = (value: unknown, endpoint: string): SaleOrder[] =>
+  parseList(value, endpoint, parseSaleOrder)
+
+export const parseSaleOrderResponse = (value: unknown, endpoint: string): SaleOrder =>
+  parseSaleOrder(value, endpoint, 'response.data')
+
+export const parseStocks = (value: unknown, endpoint: string): Stock[] =>
+  parseList(value, endpoint, parseStock)
+
+export const parseStockResponse = (value: unknown, endpoint: string): Stock =>
+  parseStock(value, endpoint, 'response.data')
+
+export const parseStockMovements = (value: unknown, endpoint: string): StockMovement[] =>
+  parseList(value, endpoint, parseStockMovement)
+
+export const parseStockMovementResponse = (value: unknown, endpoint: string): StockMovement =>
+  parseStockMovement(value, endpoint, 'response.data')
 
 export const parsePersons = (value: unknown, endpoint: string): Person[] =>
   parseList(value, endpoint, parsePerson)

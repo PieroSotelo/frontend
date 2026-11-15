@@ -4,8 +4,16 @@ import type {
   PersonPayload,
   Product,
   ProductPayload,
+  SaleOrder,
+  SaleOrderPayload,
   Supplier,
   SupplierPayload,
+  Stock,
+  StockMovement,
+  StockMovementPayload,
+  StockPayload,
+  Warehouse,
+  WarehousePayload,
 } from '../types/api'
 import {
   parseCategories,
@@ -13,9 +21,18 @@ import {
   parsePersons,
   parseProductResponse,
   parseProducts,
+  parseSaleOrderResponse,
+  parseSaleOrders,
   parseSupplierResponse,
   parseSuppliers,
+  parseStockMovementResponse,
+  parseStockMovements,
+  parseStockResponse,
+  parseStocks,
+  parseWarehouseResponse,
+  parseWarehouses,
 } from './responseParsers'
+import { encodePathSegment } from './pathSegments'
 
 // Endpoints de Productos
 export const getProducts = async (): Promise<Product[]> => {
@@ -29,18 +46,21 @@ export const createProduct = async (productData: ProductPayload): Promise<Produc
 }
 
 export const updateProduct = async (id: string | number, productData: ProductPayload): Promise<Product> => {
-  const response = await api.put<unknown>(`/api/products/${id}`, productData)
-  return parseProductResponse(response.data, `PUT /api/products/${id}`)
+  const pathId = encodePathSegment(id)
+  const response = await api.put<unknown>(`/api/products/${pathId}`, productData)
+  return parseProductResponse(response.data, `PUT /api/products/${pathId}`)
 }
 
 export const deleteProduct = async (id: string | number): Promise<Product> => {
-  const response = await api.patch<unknown>(`/api/products/${id}/delete`)
-  return parseProductResponse(response.data, `PATCH /api/products/${id}/delete`)
+  const pathId = encodePathSegment(id)
+  const response = await api.patch<unknown>(`/api/products/${pathId}/delete`)
+  return parseProductResponse(response.data, `PATCH /api/products/${pathId}/delete`)
 }
 
 export const restoreProduct = async (id: string | number): Promise<Product> => {
-  const response = await api.patch<unknown>(`/api/products/${id}/restore`)
-  return parseProductResponse(response.data, `PATCH /api/products/${id}/restore`)
+  const pathId = encodePathSegment(id)
+  const response = await api.patch<unknown>(`/api/products/${pathId}/restore`)
+  return parseProductResponse(response.data, `PATCH /api/products/${pathId}/restore`)
 }
 
 // Endpoints dinámicos de MongoDB para Categorías y Proveedores
@@ -60,18 +80,90 @@ export const createSupplier = async (supplierData: SupplierPayload): Promise<Sup
 }
 
 export const updateSupplier = async (id: string | number, supplierData: SupplierPayload): Promise<Supplier> => {
-  const response = await api.put<unknown>(`/api/suppliers/${id}`, supplierData)
-  return parseSupplierResponse(response.data, `PUT /api/suppliers/${id}`)
+  const pathId = encodePathSegment(id)
+  const response = await api.put<unknown>(`/api/suppliers/${pathId}`, supplierData)
+  return parseSupplierResponse(response.data, `PUT /api/suppliers/${pathId}`)
 }
 
 export const deleteSupplier = async (id: string | number): Promise<Supplier> => {
-  const response = await api.patch<unknown>(`/api/suppliers/${id}/delete`)
-  return parseSupplierResponse(response.data, `PATCH /api/suppliers/${id}/delete`)
+  const pathId = encodePathSegment(id)
+  const response = await api.patch<unknown>(`/api/suppliers/${pathId}/delete`)
+  return parseSupplierResponse(response.data, `PATCH /api/suppliers/${pathId}/delete`)
 }
 
 export const restoreSupplier = async (id: string | number): Promise<Supplier> => {
-  const response = await api.patch<unknown>(`/api/suppliers/${id}/restore`)
-  return parseSupplierResponse(response.data, `PATCH /api/suppliers/${id}/restore`)
+  const pathId = encodePathSegment(id)
+  const response = await api.patch<unknown>(`/api/suppliers/${pathId}/restore`)
+  return parseSupplierResponse(response.data, `PATCH /api/suppliers/${pathId}/restore`)
+}
+
+// Endpoints de Almacenes
+export const getWarehouses = async (): Promise<Warehouse[]> => {
+  const response = await api.get<unknown>('/api/warehouses')
+  return parseWarehouses(response.data, 'GET /api/warehouses')
+}
+
+export const createWarehouse = async (warehouseData: WarehousePayload): Promise<Warehouse> => {
+  const response = await api.post<unknown>('/api/warehouses', warehouseData)
+  return parseWarehouseResponse(response.data, 'POST /api/warehouses')
+}
+
+export const updateWarehouse = async (
+  id: string | number,
+  warehouseData: WarehousePayload,
+): Promise<Warehouse> => {
+  const pathId = encodePathSegment(id)
+  const response = await api.put<unknown>(`/api/warehouses/${pathId}`, warehouseData)
+  return parseWarehouseResponse(response.data, `PUT /api/warehouses/${pathId}`)
+}
+
+export const deleteWarehouse = async (id: string | number): Promise<Warehouse> => {
+  const pathId = encodePathSegment(id)
+  const response = await api.patch<unknown>(`/api/warehouses/${pathId}/delete`)
+  return parseWarehouseResponse(response.data, `PATCH /api/warehouses/${pathId}/delete`)
+}
+
+export const restoreWarehouse = async (id: string | number): Promise<Warehouse> => {
+  const pathId = encodePathSegment(id)
+  const response = await api.patch<unknown>(`/api/warehouses/${pathId}/restore`)
+  return parseWarehouseResponse(response.data, `PATCH /api/warehouses/${pathId}/restore`)
+}
+
+// Endpoints transaccionales
+export const getSaleOrders = async (): Promise<SaleOrder[]> => {
+  const response = await api.get<unknown>('/api/sale-orders')
+  return parseSaleOrders(response.data, 'GET /api/sale-orders')
+}
+
+export const createSaleOrder = async (payload: SaleOrderPayload): Promise<SaleOrder> => {
+  const response = await api.post<unknown>('/api/sale-orders', payload)
+  return parseSaleOrderResponse(response.data, 'POST /api/sale-orders')
+}
+
+export const getStocks = async (): Promise<Stock[]> => {
+  const response = await api.get<unknown>('/api/stocks')
+  return parseStocks(response.data, 'GET /api/stocks')
+}
+
+export const createStock = async (payload: StockPayload): Promise<Stock> => {
+  const response = await api.post<unknown>('/api/stocks', payload)
+  return parseStockResponse(response.data, 'POST /api/stocks')
+}
+
+export const updateStock = async (id: number, payload: StockPayload): Promise<Stock> => {
+  const pathId = encodePathSegment(id)
+  const response = await api.put<unknown>(`/api/stocks/${pathId}`, payload)
+  return parseStockResponse(response.data, `PUT /api/stocks/${pathId}`)
+}
+
+export const getStockMovements = async (): Promise<StockMovement[]> => {
+  const response = await api.get<unknown>('/api/v1/stock-movements')
+  return parseStockMovements(response.data, 'GET /api/v1/stock-movements')
+}
+
+export const createStockMovement = async (payload: StockMovementPayload): Promise<StockMovement> => {
+  const response = await api.post<unknown>('/api/v1/stock-movements', payload)
+  return parseStockMovementResponse(response.data, 'POST /api/v1/stock-movements')
 }
 
 // Endpoints de Personas
@@ -94,22 +186,30 @@ export const getPersons = async (): Promise<Person[]> => {
   return parsePersons(response.data, 'GET /api/person')
 }
 
+export const exportPersonsExcel = async (): Promise<Blob> => {
+  const response = await api.get<Blob>('/api/person/export/excel', { responseType: 'blob' })
+  return response.data
+}
+
 export const createPerson = async (personData: PersonPayload): Promise<Person> => {
   const response = await api.post<unknown>('/api/person/save', toPersonApiPayload(personData))
   return parsePersonResponse(response.data, 'POST /api/person/save')
 }
 
 export const updatePerson = async (id: string | number, personData: PersonPayload): Promise<Person> => {
-  const response = await api.put<unknown>(`/api/person/update/${id}`, toPersonApiPayload(personData))
-  return parsePersonResponse(response.data, `PUT /api/person/update/${id}`)
+  const pathId = encodePathSegment(id)
+  const response = await api.put<unknown>(`/api/person/update/${pathId}`, toPersonApiPayload(personData))
+  return parsePersonResponse(response.data, `PUT /api/person/update/${pathId}`)
 }
 
 export const deletePerson = async (id: string | number): Promise<Person> => {
-  const response = await api.patch<unknown>(`/api/person/delete/${id}`)
-  return parsePersonResponse(response.data, `PATCH /api/person/delete/${id}`)
+  const pathId = encodePathSegment(id)
+  const response = await api.patch<unknown>(`/api/person/delete/${pathId}`)
+  return parsePersonResponse(response.data, `PATCH /api/person/delete/${pathId}`)
 }
 
 export const restorePerson = async (id: string | number): Promise<Person> => {
-  const response = await api.patch<unknown>(`/api/person/restore/${id}`)
-  return parsePersonResponse(response.data, `PATCH /api/person/restore/${id}`)
+  const pathId = encodePathSegment(id)
+  const response = await api.patch<unknown>(`/api/person/restore/${pathId}`)
+  return parsePersonResponse(response.data, `PATCH /api/person/restore/${pathId}`)
 }
