@@ -1,0 +1,56 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { WarehouseModal } from './WarehouseModal'
+
+afterEach(cleanup)
+
+describe('WarehouseModal', () => {
+  it('marks every warehouse field as required and reports invalid values', () => {
+    const onSave = vi.fn()
+    render(<WarehouseModal isOpen onClose={vi.fn()} onSave={onSave} warehouseToEdit={null} />)
+
+    expect(screen.getByLabelText('Nombre del almacén *').required).toBe(true)
+    expect(screen.getByLabelText('Dirección *').required).toBe(true)
+    expect(screen.getByLabelText('Código Ubigeo *').required).toBe(true)
+
+    fireEvent.submit(screen.getByRole('dialog').querySelector('form'))
+
+    expect(screen.getByText('El nombre del almacén es obligatorio.')).toBeTruthy()
+    expect(screen.getByText('La dirección del almacén es obligatoria.')).toBeTruthy()
+    expect(screen.getByText('El código de ubigeo es obligatorio.')).toBeTruthy()
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('rejects short names and addresses and malformed ubigeo codes', () => {
+    const onSave = vi.fn()
+    render(<WarehouseModal isOpen onClose={vi.fn()} onSave={onSave} warehouseToEdit={null} />)
+
+    fireEvent.change(screen.getByLabelText('Nombre del almacén *'), { target: { value: 'AB' } })
+    fireEvent.change(screen.getByLabelText('Dirección *'), { target: { value: 'Av 1' } })
+    fireEvent.change(screen.getByLabelText('Código Ubigeo *'), { target: { value: '12A' } })
+    fireEvent.submit(screen.getByRole('dialog').querySelector('form'))
+
+    expect(screen.getByText('El nombre debe tener al menos 3 caracteres.')).toBeTruthy()
+    expect(screen.getByText('La dirección debe tener al menos 5 caracteres.')).toBeTruthy()
+    expect(screen.getByText('El código de ubigeo debe tener exactamente 6 dígitos.')).toBeTruthy()
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('trims and submits valid warehouse data', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    render(<WarehouseModal isOpen onClose={vi.fn()} onSave={onSave} warehouseToEdit={null} />)
+
+    fireEvent.change(screen.getByLabelText('Nombre del almacén *'), { target: { value: ' Almacén Central ' } })
+    fireEvent.change(screen.getByLabelText('Dirección *'), { target: { value: ' Av. Principal 123 ' } })
+    fireEvent.change(screen.getByLabelText('Código Ubigeo *'), { target: { value: '150101' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Crear almacén' }))
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(onSave).toHaveBeenCalledWith({
+      name: 'Almacén Central',
+      address: 'Av. Principal 123',
+      ubigeoCode: '150101',
+    })
+  })
+})

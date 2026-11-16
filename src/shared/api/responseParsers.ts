@@ -196,13 +196,13 @@ const parseCategory = (value: unknown, endpoint: string, path: string): Category
   const id = optionalId(object, 'id', endpoint, path)
   const mongoId = optionalString(object, '_id', endpoint, path)
   const name = optionalString(object, 'name', endpoint, path)
-  const nombre = optionalString(object, 'nombre', endpoint, path)
+  const localizedName = optionalString(object, 'nombre', endpoint, path)
   const description = optionalString(object, 'description', endpoint, path)
 
   if (
     (id === undefined && (typeof mongoId !== 'string' || mongoId.length === 0)) &&
     !name &&
-    !nombre &&
+    !localizedName &&
     !description
   ) {
     invalidContract(endpoint, path, 'una categoría con identificador o nombre')
@@ -212,7 +212,7 @@ const parseCategory = (value: unknown, endpoint: string, path: string): Category
     id,
     _id: mongoId ?? undefined,
     name,
-    nombre,
+    nombre: localizedName,
     description,
   }
 }

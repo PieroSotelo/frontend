@@ -15,6 +15,7 @@ import {
   getProductAnalytics,
   getProductSalesSummary,
 } from '../services/productAnalyticsService';
+import { formatCurrency, formatMediumDateUTC, formatQuantity } from '../../../shared/utils/formatters';
 
 const colors = ['#245b31', '#4d8c46', '#82b977', '#b6d77c', '#668d32', '#9cbd56', '#a8a29e'];
 
@@ -28,10 +29,6 @@ const stateLabels = {
   A: 'Activos',
   I: 'Inactivos',
 };
-
-const money = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' });
-const quantityFormat = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 2 });
-const dateFormat = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' });
 
 const Metric = ({ label, value, detail, Icon }) => (
   <article className="flex min-h-24 items-center justify-between rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
@@ -91,7 +88,7 @@ const ProductColumnChart = ({
                 <g key={step}>
                   <line x1={plot.left} x2={width - plot.right} y1={y} y2={y} stroke="#e5e7eb" />
                   <text x={plot.left - 8} y={y + 3} textAnchor="end" fill="#6b7280" fontSize="9">
-                    {quantityFormat.format(step * axisStep)}
+                    {formatQuantity(step * axisStep)}
                   </text>
                 </g>
               );
@@ -348,7 +345,7 @@ export const ProductAnalyticsDashboard = ({ products = [], refreshKey = 0 }) => 
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Metric label="Productos" value={loading ? '…' : error ? '—' : productCount} detail={`${analytics?.categories.length || 0} categorías`} Icon={Package} />
-        <Metric label="Unidades disponibles" value={loading ? '…' : error ? '—' : quantityFormat.format(totalQuantity)} detail="Suma de cantidades por estado" Icon={Boxes} />
+        <Metric label="Unidades disponibles" value={loading ? '…' : error ? '—' : formatQuantity(totalQuantity)} detail="Suma de cantidades por estado" Icon={Boxes} />
         <Metric label="Próximos a vencer" value={expiringLoading ? '…' : expiringError ? '—' : expiringProducts.length} detail={`En los próximos ${expiringDays} días`} Icon={CalendarClock} />
         <Metric label="Vencidos" value={loading ? '…' : error ? '—' : expiredCount} detail="Según la fecha registrada" Icon={AlertTriangle} />
       </div>
@@ -362,7 +359,7 @@ export const ProductAnalyticsDashboard = ({ products = [], refreshKey = 0 }) => 
               items={analytics.categories}
               labelFor={(item) => item.category_name}
               valueFor={(item) => item.product_count}
-              detailFor={(item) => money.format(item.average_unit_price)}
+              detailFor={(item) => formatCurrency(item.average_unit_price)}
             />
             <ProductDonut
               items={analytics.expiration}
@@ -383,7 +380,7 @@ export const ProductAnalyticsDashboard = ({ products = [], refreshKey = 0 }) => 
                       <div className="flex items-center justify-between gap-3 text-xs">
                         <span className="font-semibold text-gray-700">{item.label}</span>
                         <span className="text-right text-gray-600">
-                          {item.product_count} productos · {quantityFormat.format(item.total_quantity)} unidades
+                          {item.product_count} productos · {formatQuantity(item.total_quantity)} unidades
                         </span>
                       </div>
                       <div className="h-3 overflow-hidden rounded-full bg-gray-100">
@@ -398,7 +395,7 @@ export const ProductAnalyticsDashboard = ({ products = [], refreshKey = 0 }) => 
                         />
                       </div>
                       <p className="text-right text-[10px] text-gray-500">
-                        Promedio: {quantityFormat.format(item.average_quantity)} por producto
+                        Promedio: {formatQuantity(item.average_quantity)} por producto
                       </p>
                     </div>
                   ))}
@@ -457,7 +454,7 @@ export const ProductAnalyticsDashboard = ({ products = [], refreshKey = 0 }) => 
                           <p className="text-[10px] text-gray-500">{item.supplier_ruc}</p>
                         </td>
                         <td className="px-3 py-2.5 text-right font-semibold">{item.product_count}</td>
-                        <td className="px-3 py-2.5 text-right">{money.format(item.average_unit_price)}</td>
+                        <td className="px-3 py-2.5 text-right">{formatCurrency(item.average_unit_price)}</td>
                         <td className="max-w-56 truncate px-3 py-2.5 text-gray-500" title={item.products.join(', ')}>
                           {item.products.join(', ') || '—'}
                         </td>
@@ -513,9 +510,9 @@ export const ProductAnalyticsDashboard = ({ products = [], refreshKey = 0 }) => 
                             <p className="text-[10px] text-gray-500">{item.category_name}</p>
                           </td>
                           <td className="px-3 py-2.5 whitespace-nowrap text-gray-600">
-                            {dateFormat.format(new Date(item.expiration_date))}
+                            {formatMediumDateUTC(item.expiration_date)}
                           </td>
-                          <td className="px-3 py-2.5 text-right font-semibold">{quantityFormat.format(item.quantity)}</td>
+                          <td className="px-3 py-2.5 text-right font-semibold">{formatQuantity(item.quantity)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -542,7 +539,7 @@ export const ProductAnalyticsDashboard = ({ products = [], refreshKey = 0 }) => 
               <h3 className="text-sm font-bold text-gray-900">Ventas por producto</h3>
             </div>
             <p className="mt-1 text-[10px] text-gray-500">
-              Resumen de ventas desde SQL Server{!salesLoading && !salesError ? ` · ${money.format(totalSales)} en el período` : ''}
+              Resumen de ventas desde SQL Server{!salesLoading && !salesError ? ` · ${formatCurrency(totalSales)} en el período` : ''}
             </p>
           </div>
           <form onSubmit={handleSalesSearch} className="grid gap-2 sm:grid-cols-2 lg:flex lg:items-end">
@@ -604,15 +601,15 @@ export const ProductAnalyticsDashboard = ({ products = [], refreshKey = 0 }) => 
                     className="h-full rounded-full"
                     style={{ width: `${(item.sales_total / maxSales) * 100}%`, backgroundColor: colors[index % colors.length] }}
                     role="img"
-                    aria-label={`${productName(item.product_id)}: ${money.format(item.sales_total)}`}
+                    aria-label={`${productName(item.product_id)}: ${formatCurrency(item.sales_total)}`}
                   />
                 </div>
-                <span className="text-right font-semibold text-gray-800">{money.format(item.sales_total)}</span>
+                <span className="text-right font-semibold text-gray-800">{formatCurrency(item.sales_total)}</span>
               </div>
             ))}
             <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-gray-100 pt-3 text-[10px] text-gray-500">
               <span><BarChart3 size={12} className="mr-1 inline" />{sales.length} productos vendidos</span>
-              <span>{quantityFormat.format(sales.reduce((sum, item) => sum + item.units_sold, 0))} unidades</span>
+              <span>{formatQuantity(sales.reduce((sum, item) => sum + item.units_sold, 0))} unidades</span>
               <span>{sales.reduce((sum, item) => sum + item.order_count, 0)} órdenes de producto</span>
             </div>
           </div>

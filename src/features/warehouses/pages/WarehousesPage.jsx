@@ -4,6 +4,13 @@ import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
 import { ACTIVE_STATE } from '../../../shared/constants/domain';
 import { WarehouseModal } from '../components/WarehouseModal';
 import { useWarehouses } from '../hooks/useWarehouses';
+import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
+import { PaginationControls } from '../../../shared/components/PaginationControls';
+import {
+  entityStatusClasses,
+  filterInputWithIconClass,
+  filterSelectClass,
+} from '../../../shared/styles/controlClasses';
 
 export const WarehousesPage = () => {
   const {
@@ -36,6 +43,14 @@ export const WarehousesPage = () => {
       (statusFilter === 'Inactivo' && !isActive);
     return matchesSearch && matchesStatus;
   });
+  const {
+    pageItems: pageWarehouses,
+    currentPage,
+    totalPages,
+    totalItems,
+    startIndex,
+    setPage,
+  } = usePagination(filteredWarehouses, JSON.stringify([searchTerm, statusFilter]));
 
   const handleOpenCreate = () => {
     setEditingWarehouse(null);
@@ -136,7 +151,7 @@ export const WarehousesPage = () => {
               placeholder="Buscar por nombre, dirección o ubigeo..."
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
-              className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-4 text-xs focus:border-[#609b2e] focus:outline-none"
+              className={filterInputWithIconClass}
             />
           </div>
           <label className="flex items-center gap-2 text-xs font-bold text-gray-500">
@@ -144,7 +159,7 @@ export const WarehousesPage = () => {
             <select
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
-              className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold focus:border-[#609b2e] focus:outline-none"
+              className={filterSelectClass}
             >
               <option value="Todos">Todos</option>
               <option value="Activo">Activo</option>
@@ -176,18 +191,38 @@ export const WarehousesPage = () => {
                   </td>
                 </tr>
               ) : filteredWarehouses.length === 0 ? (
-                <tr><td colSpan="6" className="py-8 text-center font-medium text-gray-400">No se encontraron almacenes.</td></tr>
+                <tr>
+                  <td colSpan="6" className="py-8 text-center font-medium text-gray-400">
+                    {searchTerm.trim() || statusFilter !== 'Todos'
+                      ? (
+                        <>
+                          No hay almacenes que coincidan con los filtros.
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSearchTerm('');
+                              setStatusFilter('Todos');
+                            }}
+                            className="ml-2 font-bold underline"
+                          >
+                            Limpiar filtros
+                          </button>
+                        </>
+                      )
+                      : 'No hay almacenes registrados.'}
+                  </td>
+                </tr>
               ) : (
-                filteredWarehouses.map((warehouse, index) => {
+                pageWarehouses.map((warehouse, index) => {
                   const isActive = warehouse.state === ACTIVE_STATE;
                   return (
                     <tr key={warehouse.id || warehouse._id} className="transition-colors hover:bg-gray-50/50">
-                      <td className="px-3 py-3 font-semibold text-gray-500">{index + 1}</td>
+                      <td className="px-3 py-3 font-semibold text-gray-500">{startIndex + index + 1}</td>
                       <td className="px-3 py-3 font-bold text-gray-800">{warehouse.name || '—'}</td>
                       <td className="px-3 py-3 text-gray-600">{warehouse.address || '—'}</td>
                       <td className="px-3 py-3 text-gray-600">{warehouse.ubigeoCode || '—'}</td>
                       <td className="px-3 py-3">
-                        <span className={`rounded px-2 py-1 text-[10px] font-bold ${isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                        <span className={`rounded px-2 py-1 text-[10px] font-bold ${isActive ? entityStatusClasses.active : entityStatusClasses.inactive}`}>
                           {isActive ? 'ACTIVO' : 'INACTIVO'}
                         </span>
                       </td>
@@ -216,6 +251,14 @@ export const WarehousesPage = () => {
             </tbody>
           </table>
         </div>
+        <PaginationControls
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          startIndex={startIndex}
+          pageSize={DEFAULT_PAGE_SIZE}
+          onPageChange={setPage}
+        />
       </section>
 
       {isModalOpen && (

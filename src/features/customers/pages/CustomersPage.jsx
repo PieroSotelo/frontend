@@ -1,10 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Plus, Search } from 'lucide-react';
 import { exportPersonsExcel } from '../../../shared/api/clientApi';
 import { CustomerModal } from '../components/CustomerModal';
 import { PersonAnalyticsDashboard } from '../components/PersonAnalyticsDashboard';
 import { useCustomers } from '../hooks/useCustomers';
 import { ACTIVE_STATE, INACTIVE_STATE } from '../../../shared/constants/domain';
+import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
+import { PaginationControls } from '../../../shared/components/PaginationControls';
+import {
+  entityStatusClasses,
+  filterInputWithIconClass,
+  filterSelectClass,
+} from '../../../shared/styles/controlClasses';
 
 const getApiErrorMessage = (error) => {
   const message = error?.response?.data?.message ?? error?.response?.data;
@@ -31,6 +38,9 @@ export const CustomersPage = () => {
   const [editingPerson, setEditingPerson] = useState(null);
   const [exporting, setExporting] = useState(false);
   const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0);
+  const [successMessage, setSuccessMessage] = useState('');
+  const downloadTimer = useRef(null);
+  const downloadUrl = useRef('');
 
   const filteredPersons = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
@@ -51,6 +61,19 @@ export const CustomersPage = () => {
       return matchesSearch && matchesStatus;
     });
   }, [persons, searchTerm, statusFilter]);
+  const {
+    pageItems: pagePersons,
+    currentPage,
+    totalPages,
+    totalItems,
+    startIndex,
+    setPage,
+  } = usePagination(filteredPersons, JSON.stringify([searchTerm, statusFilter]));
+
+  useEffect(() => () => {
+    if (downloadTimer.current !== null) window.clearTimeout(downloadTimer.current);
+    if (downloadUrl.current) URL.revokeObjectURL(downloadUrl.current);
+  }, []);
 
   const openCreate = () => {
     setEditingPerson(null);
@@ -68,14 +91,21 @@ export const CustomersPage = () => {
   };
 
   const handleSave = async (payload) => {
+    setActionError('');
+    setSuccessMessage('');
     if (editingPerson) {
       await updatePerson(editingPerson.id || editingPerson._id, payload);
     } else {
       await createPerson(payload);
     }
     closeModal();
-    await refetch();
+    const refreshed = await refetch();
     setAnalyticsRefreshKey((key) => key + 1);
+    setSuccessMessage(
+      refreshed
+        ? `Persona ${editingPerson ? 'actualizada' : 'registrada'} correctamente.`
+        : 'Persona guardada, pero no se pudo actualizar la lista. Reintenta la carga.',
+    );
   };
 
   const handleStateChange = async (person) => {
@@ -102,12 +132,19 @@ export const CustomersPage = () => {
     setExporting(true);
     try {
       const file = await exportPersonsExcel();
-      const downloadUrl = URL.createObjectURL(file);
+      const objectUrl = URL.createObjectURL(file);
       const link = document.createElement('a');
-      link.href = downloadUrl;
+      link.href = objectUrl;
       link.download = 'personas.xlsx';
       link.click();
-      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+      if (downloadTimer.current !== null) window.clearTimeout(downloadTimer.current);
+      if (downloadUrl.current) URL.revokeObjectURL(downloadUrl.current);
+      downloadUrl.current = objectUrl;
+      downloadTimer.current = window.setTimeout(() => {
+        URL.revokeObjectURL(objectUrl);
+        downloadUrl.current = '';
+        downloadTimer.current = null;
+      }, 1000);
     } catch (error) {
       console.error('Error al exportar personas:', error);
       setActionError(getApiErrorMessage(error));
@@ -142,6 +179,11 @@ export const CustomersPage = () => {
       <PersonAnalyticsDashboard refreshKey={analyticsRefreshKey} />
 
       <section className="space-y-4 rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+        {successMessage && (
+          <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-xs font-medium text-green-700">
+            {successMessage}
+          </div>
+        )}
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <h2 className="text-base font-bold text-gray-800">Directorio de Personas</h2>
           <button
@@ -157,11 +199,13 @@ export const CustomersPage = () => {
           <div className="relative flex-1">
             <Search size={16} className="absolute left-3 top-2.5 text-gray-400" />
             <input
+              id="person-search"
               type="text"
+              aria-label="Buscar personas"
               placeholder="Buscar por nombre, documento, email, teléfono o rol..."
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
-              className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-4 text-xs focus:border-[#609b2e] focus:outline-none"
+              className={filterInputWithIconClass}
             />
           </div>
           <div className="flex items-center gap-2">
@@ -170,7 +214,7 @@ export const CustomersPage = () => {
               id="person-status-filter"
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
-              className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold focus:border-[#609b2e] focus:outline-none"
+              className={filterSelectClass}
             >
               <option value="Todos">Todos</option>
               <option value="Activos">Activos</option>
@@ -230,14 +274,14 @@ export const CustomersPage = () => {
                   </td>
                 </tr>
               ) : (
-                filteredPersons.map((person, index) => {
+                pagePersons.map((person, index) => {
                   const isActive = person.state === ACTIVE_STATE;
                   const lastName = person.last_name || person.lastName || '';
                   const documentType = person.document_type || person.documentType || '';
                   const documentNumber = person.document_number || person.documentNumber || '';
                   return (
                     <tr key={person.id || person._id || `${documentNumber}-${person.name || index}`} className="transition-colors hover:bg-gray-50/50">
-                      <td className="px-3 py-3 font-semibold text-gray-500">{index + 1}</td>
+                      <td className="px-3 py-3 font-semibold text-gray-500">{startIndex + index + 1}</td>
                       <td className="px-3 py-3 font-bold text-gray-900">{person.name} {lastName}</td>
                       <td className="px-3 py-3 text-gray-700">{documentType} {documentNumber}</td>
                       <td className="px-3 py-3 text-gray-500">{person.email}</td>
@@ -245,7 +289,7 @@ export const CustomersPage = () => {
                       <td className="px-3 py-3 text-gray-700">{person.phone}</td>
                       <td className="px-3 py-3">
                         <span className={`inline-block rounded-full px-3 py-1 text-[10px] font-bold uppercase ${
-                          isActive ? 'bg-[#bbf7d0] text-[#166534]' : 'bg-[#fca5a5] text-[#991b1b]'
+                          isActive ? entityStatusClasses.active : entityStatusClasses.inactive
                         }`}>
                           {isActive ? 'ACTIVO' : 'INACTIVO'}
                         </span>
@@ -277,6 +321,14 @@ export const CustomersPage = () => {
             </tbody>
           </table>
         </div>
+        <PaginationControls
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          startIndex={startIndex}
+          pageSize={DEFAULT_PAGE_SIZE}
+          onPageChange={setPage}
+        />
       </section>
 
       {isModalOpen && (

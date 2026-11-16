@@ -48,4 +48,35 @@ describe('ProductModal', () => {
       state: 'A',
     })
   })
+
+  it('resets all fields when the edited product changes', async () => {
+    const onSave = vi.fn()
+    const { rerender } = render(
+      <ProductModal isOpen onClose={vi.fn()} onSave={onSave} productToEdit={null} />,
+    )
+
+    fireEvent.change(screen.getByLabelText('Nombre del Producto'), { target: { value: 'Borrador' } })
+    rerender(
+      <ProductModal
+        isOpen
+        onClose={vi.fn()}
+        onSave={onSave}
+        productToEdit={{
+          id: 2,
+          name: 'Producto editado',
+          description: 'Descripción actual',
+          unitPrice: 18,
+          quantity: 4,
+          expirationDate: '2099-12-31T00:00:00',
+        }}
+      />,
+    )
+
+    await waitFor(() => {
+      expect((screen.getByLabelText('Nombre del Producto') as HTMLInputElement).value).toBe('Producto editado')
+      expect((screen.getByLabelText('Descripción') as HTMLInputElement).value).toBe('Descripción actual')
+      expect((screen.getByLabelText('Precio Unitario') as HTMLInputElement).value).toBe('18')
+      expect((screen.getByLabelText('Fecha de vencimiento') as HTMLInputElement).value).toBe('2099-12-31')
+    })
+  })
 })

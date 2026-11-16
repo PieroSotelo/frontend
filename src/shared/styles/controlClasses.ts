@@ -1,0 +1,21 @@
+export const filterInputClass =
+  'w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 outline-none transition focus:border-[#609b2e] focus:ring-2 focus:ring-[#609b2e]/10'
+
+export const filterInputWithIconClass =
+  'w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-4 text-xs text-gray-700 outline-none transition focus:border-[#609b2e] focus:ring-2 focus:ring-[#609b2e]/10'
+
+export const filterSelectClass =
+  'rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 outline-none transition focus:border-[#609b2e] focus:ring-2 focus:ring-[#609b2e]/10'
+
+export const iconActionButtonClass =
+  'rounded p-1 text-gray-500 outline-none transition hover:bg-[#e8f5e9] hover:text-[#2e7d32] focus-visible:ring-2 focus-visible:ring-[#609b2e]/40'
+
+export const entityStatusClasses = {
+  active: 'bg-[#bbf7d0] text-[#166534]',
+  inactive: 'bg-[#fca5a5] text-[#991b1b]',
+}
+
+export const movementStatusClasses = {
+  entry: 'bg-green-100 text-green-800',
+  exit: 'bg-rose-100 text-rose-800',
+}

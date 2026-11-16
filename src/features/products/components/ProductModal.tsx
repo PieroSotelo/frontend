@@ -1,23 +1,19 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { X } from 'lucide-react';
 import { useProductOptions } from '../hooks/useProductOptions';
 import type { Product, ProductPayload } from '../../../shared/types/api';
 import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
 import { useAccessibleDialog } from '../../../shared/hooks/useAccessibleDialog';
-
-type ProductFormState = {
-  categoryId: string
-  supplierId: string
-  name: string
-  description: string
-  mediaUnit: string
-  unitPrice: string
-  quantity: string
-  expirationDate: string
-}
-
-type ProductFormField = keyof ProductFormState
+import {
+  buildProductPayload,
+  createInitialFormState,
+  productFormFields,
+  validateProductField,
+  validateProductForm,
+  validationFields,
+} from '../utils/productForm';
+import type { ProductFormField } from '../utils/productForm';
 
 type ProductModalProps = {
   isOpen: boolean
@@ -25,36 +21,6 @@ type ProductModalProps = {
   onSave: (payload: ProductPayload) => void | Promise<void>
   productToEdit: Product | null
 }
-
-const createInitialFormState = (productToEdit: Product | null): ProductFormState => ({
-  categoryId: String(productToEdit?.categoryId ?? ''),
-  supplierId: String(productToEdit?.supplierId ?? ''),
-  name: productToEdit?.name || '',
-  description: productToEdit?.description || '',
-  mediaUnit: productToEdit?.mediaUnit || 'KG',
-  unitPrice: productToEdit?.unitPrice == null ? '' : String(productToEdit.unitPrice),
-  quantity: String(productToEdit?.quantity ?? 0),
-  expirationDate: productToEdit?.expirationDate ? productToEdit.expirationDate.split('T')[0] : '',
-});
-
-const validationFields: ProductFormField[] = [
-  'name',
-  'description',
-  'unitPrice',
-  'quantity',
-  'expirationDate',
-]
-
-const productFormFields: ProductFormField[] = [
-  'categoryId',
-  'supplierId',
-  'name',
-  'description',
-  'mediaUnit',
-  'unitPrice',
-  'quantity',
-  'expirationDate',
-]
 
 export const ProductModal = ({
   isOpen,
@@ -71,55 +37,14 @@ export const ProductModal = ({
   const savingRef = useRef(false);
   const dialogRef = useAccessibleDialog(isOpen, onClose);
 
-  // Lógica de validación por campo individual
-  const validateField = (name: ProductFormField, value: string): string => {
-    let errorMsg = '';
-    const nameRegex = /^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\s.%-]+$/;
+  useEffect(() => {
+    if (!isOpen) return
+    setFormData(createInitialFormState(productToEdit))
+    setErrors({})
+    setTouched({})
+    setSubmitError('')
+  }, [isOpen, productToEdit])
 
-    if (name === 'name') {
-      if (!value.trim()) {
-        errorMsg = 'El nombre del producto es obligatorio.';
-      } else if (!nameRegex.test(value)) {
-        errorMsg = 'No se permiten caracteres especiales como &&, "", °, !, |.';
-      }
-    }
-
-    if (name === 'description') {
-      if (value && !nameRegex.test(value)) {
-        errorMsg = 'La descripción contiene caracteres no permitidos.';
-      }
-    }
-
-    if (name === 'unitPrice') {
-      if (!value || Number.isNaN(Number(value)) || Number(value) <= 0) {
-        errorMsg = 'El precio debe ser un número positivo mayor a 0.';
-      }
-    }
-
-    if (name === 'quantity') {
-      if (value === '' || Number.isNaN(Number(value)) || Number(value) < 0) {
-        errorMsg = 'Ingrese un stock válido (0 o mayor).';
-      }
-    }
-
-    if (name === 'expirationDate') {
-      if (!value) {
-        errorMsg = 'La fecha de vencimiento es obligatoria.';
-      } else {
-        const selectedDate = new Date(value + 'T00:00:00');
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-
-        if (selectedDate <= today) {
-          errorMsg = 'La fecha de vencimiento debe ser posterior al día de hoy.';
-        }
-      }
-    }
-
-    return errorMsg;
-  };
-
-  // Manejador genérico en tiempo real
   const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     const field = productFormFields.find((candidate) => candidate === name);
@@ -129,27 +54,14 @@ export const ProductModal = ({
     setTouched((prev) => ({ ...prev, [field]: true }));
     setSubmitError('');
 
-    const fieldError = validateField(field, value);
+    const fieldError = validateProductField(field, value);
     setErrors((prev) => ({ ...prev, [field]: fieldError }));
   };
 
-  // Validar todos los campos juntos al intentar enviar
   const validateAll = () => {
-    const newErrors: Partial<Record<ProductFormField, string>> = {};
-    validationFields.forEach((key) => {
-      const err = validateField(key, formData[key]);
-      if (err) newErrors[key] = err;
-    });
-
-    setErrors(newErrors);
-    setTouched({
-      name: true,
-      description: true,
-      unitPrice: true,
-      quantity: true,
-      expirationDate: true,
-    });
-
+    const newErrors = validateProductForm(formData)
+    setErrors(newErrors)
+    setTouched(Object.fromEntries(validationFields.map((field) => [field, true])))
     return Object.keys(newErrors).length === 0;
   };
 
@@ -158,25 +70,7 @@ export const ProductModal = ({
 
     if (savingRef.current || !validateAll()) return;
 
-    const stock = Number(formData.quantity);
-    const computedState = stock === 0 ? 'I' : 'A';
-
-    const categoryId = formData.categoryId || categories[0]?.id || categories[0]?._id || '';
-    const supplierId = formData.supplierId || suppliers[0]?.id || suppliers[0]?._id || '';
-    const parsedCatId = Number(categoryId);
-    const parsedSupId = Number(supplierId);
-
-    const payload: ProductPayload = {
-      ...formData,
-      categoryId: isNaN(parsedCatId) ? categoryId : parsedCatId,
-      supplierId: isNaN(parsedSupId) ? supplierId : parsedSupId,
-      unitPrice: Number(formData.unitPrice),
-      quantity: stock,
-      state: computedState,
-      expirationDate: formData.expirationDate.includes('T')
-        ? formData.expirationDate
-        : `${formData.expirationDate}T00:00:00`,
-    };
+    const payload: ProductPayload = buildProductPayload(formData, categories, suppliers)
 
     savingRef.current = true;
     setSaving(true);

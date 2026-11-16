@@ -19,17 +19,19 @@ export const useCustomers = () => {
     const currentRequestId = ++requestId.current;
     try {
       const data = await getPersons();
-      if (currentRequestId !== requestId.current) return;
+      if (currentRequestId !== requestId.current) return false;
       if (!Array.isArray(data)) {
         throw new Error('La respuesta del servicio de personas no tiene el formato esperado.');
       }
 
       setPersons(data);
       setError(null);
+      return true;
     } catch (err) {
-      if (currentRequestId !== requestId.current) return;
+      if (currentRequestId !== requestId.current) return false;
       console.error('Error al obtener personas desde la API:', err);
       setError(getApiErrorMessage(err, 'No se pudo cargar la lista de personas.'));
+      return false;
     } finally {
       if (currentRequestId === requestId.current) setLoading(false);
     }
@@ -45,7 +47,7 @@ export const useCustomers = () => {
   const refetch = useCallback(async () => {
     setLoading(true);
     setError(null);
-    await loadPersons();
+    return loadPersons();
   }, [loadPersons]);
 
   return {

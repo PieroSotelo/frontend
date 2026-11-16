@@ -1,9 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Eye, Plus, Printer, Search, X } from 'lucide-react';
-import { createSaleOrder, getSaleOrders, getPersons, getProducts, getWarehouses } from '../../../shared/api/clientApi';
-import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
+import { useSales } from '../hooks/useSales';
 import { ACTIVE_STATE } from '../../../shared/constants/domain';
 import { formatCurrency, formatDateTime } from '../../../shared/utils/formatters';
+import { useAccessibleDialog } from '../../../shared/hooks/useAccessibleDialog';
+import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
+import { PaginationControls } from '../../../shared/components/PaginationControls';
+import { filterInputClass } from '../../../shared/styles/controlClasses';
 
 const deliveryLabels = { DO: 'Delivery', LO: 'Recojo en tienda' };
 const paymentLabels = { EF: 'Efectivo', YA: 'Yape', PL: 'Plin', TR: 'Tarjeta' };
@@ -14,12 +17,7 @@ const getPersonName = (person) => [person?.name, person?.lastName || person?.las
 const getProductName = (product) => product?.name || `ID: ${getId(product)}`;
 
 export const SalesPage = () => {
-  const [sales, setSales] = useState([]);
-  const [people, setPeople] = useState([]);
-  const [products, setProducts] = useState([]);
-  const [warehouses, setWarehouses] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const { sales, people, products, warehouses, loading, error, loadData, registerSale } = useSales();
   const [search, setSearch] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [selectedSale, setSelectedSale] = useState(null);
@@ -34,32 +32,7 @@ export const SalesPage = () => {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState('');
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const [saleData, peopleData, productData, warehouseData] = await Promise.all([
-        getSaleOrders(),
-        getPersons(),
-        getProducts(),
-        getWarehouses(),
-      ]);
-      setSales(saleData);
-      setPeople(peopleData);
-      setProducts(productData);
-      setWarehouses(warehouseData);
-      return true;
-    } catch (loadError) {
-      console.error('Error al cargar las ventas y sus opciones:', loadError);
-      setError(getApiErrorMessage(loadError, 'No se pudieron cargar las ventas.'));
-      return false;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { void loadData(); }, [loadData]);
+  const saleDialogRef = useAccessibleDialog(Boolean(selectedSale), () => setSelectedSale(null));
 
   const activePeople = useMemo(() => people.filter((person) => person.role === 'CLI' && person.state === ACTIVE_STATE), [people]);
   const activeProducts = useMemo(() => products.filter((product) => product.state === ACTIVE_STATE), [products]);
@@ -77,6 +50,14 @@ export const SalesPage = () => {
     return [sale.id, customer, itemNames, saleDate, sale.paymentMethod, sale.deliveryType]
       .some((value) => String(value ?? '').toLowerCase().includes(term));
   });
+  const {
+    pageItems: pageSales,
+    currentPage,
+    totalPages,
+    totalItems,
+    startIndex,
+    setPage,
+  } = usePagination(filteredSales, search);
 
   const resetForm = () => {
     setForm({
@@ -118,7 +99,7 @@ export const SalesPage = () => {
 
     setSaving(true);
     try {
-      await createSaleOrder({
+      const refreshed = await registerSale({
         personId: form.personId,
         warehouseId: form.warehouseId,
         deliveryType: form.deliveryType,
@@ -128,7 +109,6 @@ export const SalesPage = () => {
       });
       setFormOpen(false);
       resetForm();
-      const refreshed = await loadData();
       setNotice(refreshed
         ? 'La venta se registró correctamente.'
         : 'La venta se registró, pero no se pudo actualizar la lista. Reintenta la carga.');
@@ -157,18 +137,18 @@ export const SalesPage = () => {
       </section>
 
       <section className="space-y-4 rounded-xl bg-white p-6 shadow-sm">
-        {error && <div role="alert" className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">{error}<button onClick={() => void loadData()} className="font-bold underline">Reintentar</button></div>}
+        {error && <div role="alert" className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">{error}<button type="button" onClick={() => void loadData()} className="font-bold underline">Reintentar</button></div>}
         {notice && <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-xs font-medium text-green-700">{notice}</div>}
         <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
           <h2 className="text-lg font-bold text-gray-900">Gestión de Ventas</h2>
-          {!formOpen && <button onClick={() => { resetForm(); setFormOpen(true); }} className="rounded-md bg-[#609b2e] px-5 py-2.5 text-xs font-bold tracking-wide text-white transition hover:bg-[#4d7c24]"><Plus size={15} className="mr-2 inline" />NUEVA VENTA</button>}
+          {!formOpen && <button type="button" onClick={() => { resetForm(); setFormOpen(true); }} className="rounded-md bg-[#609b2e] px-5 py-2.5 text-xs font-bold tracking-wide text-white transition hover:bg-[#4d7c24]"><Plus size={15} className="mr-2 inline" />NUEVA VENTA</button>}
         </div>
 
         {formOpen && (
-          <section className="overflow-hidden rounded-lg border border-gray-200">
+          <section className="max-h-[92vh] overflow-y-auto rounded-lg border border-gray-200">
             <header className="flex items-center justify-between border-b border-gray-200 bg-[#f9f9f9] px-5 py-3">
               <h3 className="text-sm font-bold text-gray-900">Registrar Venta</h3>
-              <button onClick={() => setFormOpen(false)} aria-label="Cerrar formulario" className="text-lg text-gray-500 hover:text-gray-800"><X size={18} /></button>
+              <button type="button" onClick={() => setFormOpen(false)} aria-label="Cerrar formulario" className="text-lg text-gray-500 hover:text-gray-800"><X size={18} /></button>
             </header>
             <form onSubmit={submitSale} className="space-y-4 p-5">
               {formError && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">{formError}</p>}
@@ -237,7 +217,7 @@ export const SalesPage = () => {
 
         <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-[#fafafa] px-3 py-2">
           <Search size={16} className="text-gray-400" />
-          <input aria-label="Buscar ventas" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por fecha, cliente o productos..." className="w-full bg-transparent text-sm outline-none" />
+          <input aria-label="Buscar ventas" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por fecha, cliente o productos..." className={`${filterInputClass} border-0 bg-transparent text-sm`} />
         </div>
 
         <div className="overflow-x-auto rounded-lg border border-gray-100">
@@ -249,7 +229,7 @@ export const SalesPage = () => {
               {loading ? <tr><td colSpan="10" className="py-8 text-center text-gray-400">Cargando ventas...</td></tr>
                 : error ? <tr><td colSpan="10" className="py-8 text-center text-red-600">{error}</td></tr>
                   : filteredSales.length === 0 ? <tr><td colSpan="10" className="py-8 text-center text-gray-400">No se encontraron ventas.</td></tr>
-                    : filteredSales.map((sale) => (
+                    : pageSales.map((sale) => (
                       <tr key={sale.id} className="hover:bg-gray-50">
                         <td className="px-3 py-3 font-semibold text-gray-500">{sale.id}</td>
                         <td className="px-3 py-3 text-gray-700">{getPersonName(peopleById.get(String(sale.personId)))}</td>
@@ -260,22 +240,30 @@ export const SalesPage = () => {
                         <td className="px-3 py-3 text-gray-700">{paymentLabels[sale.paymentMethod] || sale.paymentMethod || '—'}</td>
                         <td className="px-3 py-3 text-gray-700">{formatDateTime(sale.saleOrderDate)}</td>
                         <td className="px-3 py-3 font-semibold text-gray-800">{formatCurrency(sale.total)}</td>
-                        <td className="px-3 py-3"><button type="button" title="Ver detalles" onClick={() => setSelectedSale(sale)} className="rounded p-1 text-gray-500 hover:bg-green-50 hover:text-green-700"><Eye size={17} /></button></td>
+                        <td className="px-3 py-3"><button type="button" aria-label={`Ver detalles de venta ${sale.id ?? ''}`} onClick={() => setSelectedSale(sale)} className="rounded p-1 text-gray-500 hover:bg-green-50 hover:text-green-700"><Eye size={17} /></button></td>
                       </tr>
                     ))}
             </tbody>
           </table>
         </div>
+        <PaginationControls
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          startIndex={startIndex}
+          pageSize={DEFAULT_PAGE_SIZE}
+          onPageChange={setPage}
+        />
       </section>
 
       {selectedSale && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setSelectedSale(null)}>
-          <section role="dialog" aria-modal="true" aria-label="Detalle de venta" onClick={(event) => event.stopPropagation()} className="w-full max-w-xl overflow-hidden rounded-xl bg-white shadow-2xl">
+          <section ref={saleDialogRef} role="dialog" aria-modal="true" aria-labelledby="sale-detail-title" tabIndex={-1} onClick={(event) => event.stopPropagation()} className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white shadow-2xl">
             <header className="flex items-center justify-between border-b border-[#d0e8d0] bg-[#f1f8f1] px-5 py-4">
-              <div className="flex items-center gap-3 text-[#2e7d32]"><span className="text-2xl">🌿</span><strong className="text-sm">LOS QUEENS AGRO S.A.C.</strong></div>
+              <div className="flex items-center gap-3 text-[#2e7d32]"><span className="text-2xl">🌿</span><strong id="sale-detail-title" className="text-sm">Detalle de venta · LOS QUEENS AGRO S.A.C.</strong></div>
               <div className="flex items-center gap-2">
-                <button onClick={() => window.print()} className="flex items-center gap-1 rounded-md border border-[#c8e6c9] bg-[#e8f5e9] px-3 py-1.5 text-xs font-semibold text-[#2e7d32]"><Printer size={14} /> PDF</button>
-                <button onClick={() => setSelectedSale(null)} aria-label="Cerrar detalle" className="p-1 text-gray-500"><X size={19} /></button>
+                <button type="button" onClick={() => window.print()} className="flex items-center gap-1 rounded-md border border-[#c8e6c9] bg-[#e8f5e9] px-3 py-1.5 text-xs font-semibold text-[#2e7d32]"><Printer size={14} /> PDF</button>
+                <button type="button" onClick={() => setSelectedSale(null)} aria-label="Cerrar detalle" className="p-1 text-gray-500"><X size={19} /></button>
               </div>
             </header>
             <div className="flex justify-between gap-4 border-b border-gray-100 bg-gray-50 px-5 py-4 text-xs text-gray-600">

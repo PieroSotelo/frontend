@@ -27,8 +27,14 @@ export const WarehouseModal = ({ isOpen, onClose, onSave, warehouseToEdit }) => 
           ? 'La dirección del almacén es obligatoria.'
           : 'El código de ubigeo es obligatorio.';
     }
+    if (name === 'name' && trimmedValue.length < 3) {
+      return 'El nombre debe tener al menos 3 caracteres.';
+    }
     if (name === 'name' && trimmedValue.length > 150) {
       return 'El nombre no puede superar los 150 caracteres.';
+    }
+    if (name === 'address' && trimmedValue.length < 5) {
+      return 'La dirección debe tener al menos 5 caracteres.';
     }
     if (name === 'address' && trimmedValue.length > 200) {
       return 'La dirección no puede superar los 200 caracteres.';
@@ -45,6 +51,12 @@ export const WarehouseModal = ({ isOpen, onClose, onSave, warehouseToEdit }) => 
     setTouched((previous) => ({ ...previous, [name]: true }));
     setErrors((previous) => ({ ...previous, [name]: validateField(name, value) }));
     setSubmitError('');
+  };
+
+  const handleBlur = (event) => {
+    const { name, value } = event.target;
+    setTouched((previous) => ({ ...previous, [name]: true }));
+    setErrors((previous) => ({ ...previous, [name]: validateField(name, value) }));
   };
 
   const validateAll = () => {
@@ -113,7 +125,7 @@ export const WarehouseModal = ({ isOpen, onClose, onSave, warehouseToEdit }) => 
           )}
 
           <div>
-            <label htmlFor="warehouse-name" className="mb-1 block text-xs font-bold text-gray-700">Nombre del almacén</label>
+            <label htmlFor="warehouse-name" className="mb-1 block text-xs font-bold text-gray-700">Nombre del almacén *</label>
             <input
               id="warehouse-name"
               name="name"
@@ -122,6 +134,7 @@ export const WarehouseModal = ({ isOpen, onClose, onSave, warehouseToEdit }) => 
               required
               value={formData.name}
               onChange={handleChange}
+              onBlur={handleBlur}
               aria-invalid={Boolean(touched.name && errors.name)}
               aria-describedby={touched.name && errors.name ? 'warehouse-name-error' : undefined}
               className={inputClassName('name')}
@@ -130,7 +143,7 @@ export const WarehouseModal = ({ isOpen, onClose, onSave, warehouseToEdit }) => 
           </div>
 
           <div>
-            <label htmlFor="warehouse-address" className="mb-1 block text-xs font-bold text-gray-700">Dirección</label>
+            <label htmlFor="warehouse-address" className="mb-1 block text-xs font-bold text-gray-700">Dirección *</label>
             <input
               id="warehouse-address"
               name="address"
@@ -139,6 +152,7 @@ export const WarehouseModal = ({ isOpen, onClose, onSave, warehouseToEdit }) => 
               required
               value={formData.address}
               onChange={handleChange}
+              onBlur={handleBlur}
               aria-invalid={Boolean(touched.address && errors.address)}
               aria-describedby={touched.address && errors.address ? 'warehouse-address-error' : undefined}
               className={inputClassName('address')}
@@ -149,7 +163,7 @@ export const WarehouseModal = ({ isOpen, onClose, onSave, warehouseToEdit }) => 
           </div>
 
           <div>
-            <label htmlFor="warehouse-ubigeo" className="mb-1 block text-xs font-bold text-gray-700">Código Ubigeo</label>
+            <label htmlFor="warehouse-ubigeo" className="mb-1 block text-xs font-bold text-gray-700">Código Ubigeo *</label>
             <input
               id="warehouse-ubigeo"
               name="ubigeoCode"
@@ -160,6 +174,7 @@ export const WarehouseModal = ({ isOpen, onClose, onSave, warehouseToEdit }) => 
               required
               value={formData.ubigeoCode}
               onChange={handleChange}
+              onBlur={handleBlur}
               aria-invalid={Boolean(touched.ubigeoCode && errors.ubigeoCode)}
               aria-describedby={touched.ubigeoCode && errors.ubigeoCode ? 'warehouse-ubigeo-error' : undefined}
               className={inputClassName('ubigeoCode')}

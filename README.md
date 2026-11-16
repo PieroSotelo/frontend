@@ -32,14 +32,23 @@ src/
 │   │   ├── pages/
 │   │   └── services/
 │   ├── sales/
-│   │   └── pages/
+│   │   ├── hooks/
+│   │   ├── pages/
+│   │   └── services/
 │   ├── stock/
-│   │   └── pages/
+│   │   ├── hooks/
+│   │   ├── pages/
+│   │   └── services/
 │   └── stock-movements/
-│       └── pages/
+│       ├── hooks/
+│       ├── pages/
+│       └── services/
 ├── shared/
 │   ├── api/
-│   └── components/
+│   ├── components/
+│   ├── hooks/
+│   ├── styles/
+│   └── utils/
 ├── index.css
 └── main.jsx
 ```
@@ -50,8 +59,15 @@ Cada funcionalidad mantiene sus páginas, componentes, hooks y servicios juntos.
 
 ```bash
 npm install
+cp .env.example .env.development
 npm run dev
 ```
+
+Requisitos: Node.js compatible con Vite 8 y npm. El frontend espera el servicio
+principal en `http://localhost:8081` y, para los paneles analíticos, el servicio
+analítico en `http://localhost:8000`. Puedes configurar la URL principal mediante
+`VITE_API_URL` en `.env.development`; `/analytics` se reenvía al servicio analítico
+en desarrollo.
 
 Las llamadas analíticas usan `/analytics` y en desarrollo se reenvían a
 `http://localhost:8000`. Si el backend analítico está en otro host, configura
@@ -77,6 +93,15 @@ precios, inventario y vencimiento, además de productos próximos a vencer y un
 resumen de ventas filtrable por fechas y estado. El directorio conserva la búsqueda,
 los filtros y las acciones CRUD; sus cambios actualizan los indicadores.
 
+## Flujo rápido
+
+1. Inicia los servicios de backend y ejecuta `npm run dev`.
+2. Abre `http://localhost:5173` y entra a **Productos**.
+3. Selecciona **Nuevo producto**, completa nombre, precio, cantidad y vencimiento,
+   y guarda. El producto debe aparecer en el directorio.
+4. Usa búsqueda, estado y paginación para localizar el registro; la acción de
+   edición permite actualizarlo y guardar los cambios.
+
 ## Validación
 
 ```bash
@@ -88,5 +113,6 @@ npm run build
 
 - `lint` revisa el código con Oxlint, incluidas las reglas de React Hooks.
 - `typecheck` ejecuta TypeScript sin emitir archivos y comprueba los tipos.
-- `test` ejecuta pruebas del formulario principal de productos, incluido el caso de validación.
+- `test` ejecuta pruebas del formulario de productos, validaciones de personas,
+  formateadores y paginación.
 - `build` genera la versión de producción con Vite.

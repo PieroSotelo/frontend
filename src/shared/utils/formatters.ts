@@ -40,3 +40,15 @@ export const formatCurrency = (value: number | null | undefined): string => {
     maximumFractionDigits: 2,
   }).format(value)
 }
+
+export const formatQuantity = (value: number): string =>
+  Number.isFinite(value)
+    ? new Intl.NumberFormat('es-PE', { maximumFractionDigits: 2 }).format(value)
+    : '—'
+
+export const formatMediumDateUTC = (value: string | Date | null | undefined): string => {
+  const date = parseDate(value)
+  return date
+    ? new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' }).format(date)
+    : '—'
+}

@@ -1,8 +1,15 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ArrowDownToLine, ArrowUpFromLine, Eye, Search, X } from 'lucide-react';
-import { getPersons, getProducts, getStockMovements, getWarehouses } from '../../../shared/api/clientApi';
-import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
+import { useStockMovements } from '../hooks/useStockMovements';
 import { formatDateTime } from '../../../shared/utils/formatters';
+import { useAccessibleDialog } from '../../../shared/hooks/useAccessibleDialog';
+import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
+import { PaginationControls } from '../../../shared/components/PaginationControls';
+import {
+  filterInputClass,
+  iconActionButtonClass,
+  movementStatusClasses,
+} from '../../../shared/styles/controlClasses';
 
 const getId = (record) => record?.id ?? record?._id ?? '';
 const getPersonName = (person) => [person?.name, person?.lastName || person?.last_name].filter(Boolean).join(' ') || `ID: ${getId(person)}`;
@@ -10,38 +17,10 @@ const getProductName = (product) => product?.name || `ID: ${getId(product)}`;
 const getMovementTypeLabel = (type) => ({ E: 'Entrada', IN: 'Entrada', S: 'Salida', OUT: 'Salida' })[type] || type || '—';
 
 export const StockMovementsPage = () => {
-  const [movements, setMovements] = useState([]);
-  const [people, setPeople] = useState([]);
-  const [products, setProducts] = useState([]);
-  const [warehouses, setWarehouses] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const { movements, people, products, warehouses, loading, error, loadData } = useStockMovements();
   const [search, setSearch] = useState('');
   const [selectedMovement, setSelectedMovement] = useState(null);
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const [movementData, peopleData, productData, warehouseData] = await Promise.all([
-        getStockMovements(),
-        getPersons(),
-        getProducts(),
-        getWarehouses(),
-      ]);
-      setMovements(movementData);
-      setPeople(peopleData);
-      setProducts(productData);
-      setWarehouses(warehouseData);
-    } catch (loadError) {
-      console.error('Error al cargar los movimientos de stock:', loadError);
-      setError(getApiErrorMessage(loadError, 'No se pudieron cargar los movimientos de stock.'));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { void loadData(); }, [loadData]);
+  const movementDialogRef = useAccessibleDialog(Boolean(selectedMovement), () => setSelectedMovement(null));
   const peopleById = useMemo(() => new Map(people.map((person) => [String(getId(person)), person])), [people]);
   const productsById = useMemo(() => new Map(products.map((product) => [String(getId(product)), product])), [products]);
   const warehousesById = useMemo(() => new Map(warehouses.map((warehouse) => [String(getId(warehouse)), warehouse])), [warehouses]);
@@ -63,6 +42,14 @@ export const StockMovementsPage = () => {
       warehouseName,
     ].some((value) => String(value ?? '').toLowerCase().includes(term));
   });
+  const {
+    pageItems: pageMovements,
+    currentPage,
+    totalPages,
+    totalItems,
+    startIndex,
+    setPage,
+  } = usePagination(filteredMovements, search);
 
   return (
     <main className="relative space-y-6 p-6 md:p-8">
@@ -76,14 +63,14 @@ export const StockMovementsPage = () => {
       </section>
 
       <section className="space-y-4 rounded-xl bg-white p-6 shadow-sm">
-        {error && <div role="alert" className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">{error}<button onClick={() => void loadData()} className="font-bold underline">Reintentar</button></div>}
+        {error && <div role="alert" className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">{error}<button type="button" onClick={() => void loadData()} className="font-bold underline">Reintentar</button></div>}
         <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
           <h2 className="text-lg font-bold text-gray-900">Movimientos de Stock (Kárdex)</h2>
         </div>
 
         <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-[#fafafa] px-3 py-2">
           <Search size={16} className="text-gray-400" />
-          <input aria-label="Buscar movimientos" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por tipo, producto, motivo o persona..." className="w-full bg-transparent text-sm outline-none" />
+          <input aria-label="Buscar movimientos" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por tipo, producto, motivo o persona..." className={`${filterInputClass} border-0 bg-transparent text-sm`} />
         </div>
 
         <div className="overflow-x-auto rounded-lg border border-gray-100">
@@ -95,31 +82,39 @@ export const StockMovementsPage = () => {
               {loading ? <tr><td colSpan="9" className="py-8 text-center text-gray-400">Cargando movimientos...</td></tr>
                 : error ? <tr><td colSpan="9" className="py-8 text-center text-red-600">{error}</td></tr>
                   : filteredMovements.length === 0 ? <tr><td colSpan="9" className="py-8 text-center text-gray-400">No se encontraron movimientos de stock.</td></tr>
-                    : filteredMovements.map((movement) => {
+                    : pageMovements.map((movement) => {
                       const isEntry = ['E', 'IN'].includes(movement.movementType);
                       return <tr key={movement.id} className="hover:bg-gray-50">
                         <td className="px-3 py-3 font-semibold text-gray-500">{movement.id}</td>
-                        <td className="px-3 py-3"><span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${isEntry ? 'bg-green-100 text-green-800' : 'bg-rose-100 text-rose-800'}`}>{isEntry ? <ArrowDownToLine size={12} /> : <ArrowUpFromLine size={12} />}{getMovementTypeLabel(movement.movementType)}</span></td>
+                        <td className="px-3 py-3"><span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${isEntry ? movementStatusClasses.entry : movementStatusClasses.exit}`}>{isEntry ? <ArrowDownToLine size={12} /> : <ArrowUpFromLine size={12} />}{getMovementTypeLabel(movement.movementType)}</span></td>
                         <td className="px-3 py-3 text-gray-700">{movement.quantity ?? '—'}</td>
                         <td className="max-w-40 truncate px-3 py-3 text-gray-700">{movement.reason || '—'}</td>
                         <td className="px-3 py-3 text-gray-700">{getProductName(productsById.get(String(movement.productId)))}</td>
                         <td className="px-3 py-3 text-gray-700">{getPersonName(peopleById.get(String(movement.personId)))}</td>
                         <td className="px-3 py-3 text-gray-700">{warehousesById.get(String(movement.warehouseId))?.name || `ID: ${movement.warehouseId || '—'}`}</td>
                         <td className="px-3 py-3 text-gray-600">{formatDateTime(movement.movementDate)}</td>
-                        <td className="px-3 py-3"><button type="button" title="Ver detalles" onClick={() => setSelectedMovement(movement)} className="rounded p-1 text-gray-500 hover:bg-[#e8f5e9] hover:text-[#2e7d32]"><Eye size={17} /></button></td>
+                        <td className="px-3 py-3"><button type="button" aria-label={`Ver detalles del movimiento ${movement.id ?? ''}`} onClick={() => setSelectedMovement(movement)} className={iconActionButtonClass}><Eye size={17} /></button></td>
                       </tr>;
                     })}
             </tbody>
           </table>
         </div>
+        <PaginationControls
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          startIndex={startIndex}
+          pageSize={DEFAULT_PAGE_SIZE}
+          onPageChange={setPage}
+        />
       </section>
 
       {selectedMovement && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setSelectedMovement(null)}>
-          <section role="dialog" aria-modal="true" aria-label="Detalle de movimiento" onClick={(event) => event.stopPropagation()} className="w-full max-w-lg overflow-hidden rounded-xl bg-white shadow-2xl">
+          <section ref={movementDialogRef} role="dialog" aria-modal="true" aria-labelledby="movement-detail-title" tabIndex={-1} onClick={(event) => event.stopPropagation()} className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white shadow-2xl">
             <header className="flex items-center justify-between border-b border-[#d0e8d0] bg-[#f1f8f1] px-5 py-4">
-              <div className="flex items-center gap-3 text-[#2e7d32]"><span className="text-2xl">📦</span><strong className="text-sm">LOS QUEENS AGRO S.A.C.</strong></div>
-              <button onClick={() => setSelectedMovement(null)} aria-label="Cerrar detalle" className="text-gray-500"><X size={19} /></button>
+              <div className="flex items-center gap-3 text-[#2e7d32]"><span className="text-2xl">📦</span><strong id="movement-detail-title" className="text-sm">Detalle de movimiento · LOS QUEENS AGRO S.A.C.</strong></div>
+              <button type="button" onClick={() => setSelectedMovement(null)} aria-label="Cerrar detalle" className="text-gray-500"><X size={19} /></button>
             </header>
             <div className="flex justify-between gap-3 border-b border-gray-100 bg-gray-50 px-5 py-4 text-xs text-gray-600"><span><strong>Fecha:</strong> {formatDateTime(selectedMovement.movementDate)}</span><span><strong>Persona:</strong> {getPersonName(peopleById.get(String(selectedMovement.personId)))}</span></div>
             <div className="divide-y divide-gray-100 py-2">

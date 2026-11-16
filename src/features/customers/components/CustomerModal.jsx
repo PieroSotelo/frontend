@@ -53,13 +53,13 @@ const validateField = (name, value, documentType) => {
     if (!/^\d+$/.test(trimmedValue)) return 'El número de documento solo puede contener números.';
     if (trimmedValue.length !== length) return `${documentLabel} debe tener exactamente ${length} números.`;
   }
-  if (name === 'phone' && !/^\d{9}$/.test(trimmedValue)) {
-    return 'El teléfono debe contener exactamente 9 dígitos.';
+  if (name === 'phone' && trimmedValue && !/^9\d{8}$/.test(trimmedValue)) {
+    return 'El teléfono debe tener 9 dígitos y comenzar con 9.';
   }
-  if (name === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedValue)) {
+  if (name === 'email' && trimmedValue && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedValue)) {
     return 'Debe ingresar un correo electrónico válido.';
   }
-  if (name === 'street') {
+  if (name === 'street' && trimmedValue) {
     if (trimmedValue.length < 2) return 'La dirección debe tener al menos 2 caracteres.';
     if (!streetPattern.test(trimmedValue)) {
       return 'La dirección solo puede contener letras, números, espacios y los caracteres ., #, -.';
@@ -179,6 +179,10 @@ export const CustomerModal = ({ isOpen, onClose, onSave, personToEdit }) => {
         id={`person-${name}`}
         name={name}
         type={type}
+        inputMode={name === 'phone' ? 'numeric' : undefined}
+        maxLength={name === 'phone' ? 9 : undefined}
+        pattern={name === 'phone' ? '9[0-9]{8}' : undefined}
+        required={['ubigeo_code', 'name', 'last_name', 'document_number'].includes(name) || (name === 'password' && !isEditing)}
         value={formData[name] || ''}
         onChange={handleChange}
         placeholder={placeholder}

@@ -5,6 +5,13 @@ import { useSuppliers } from '../hooks/useSuppliers';
 import { Search, Plus } from 'lucide-react';
 import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
 import { ACTIVE_STATE } from '../../../shared/constants/domain';
+import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
+import { PaginationControls } from '../../../shared/components/PaginationControls';
+import {
+  entityStatusClasses,
+  filterInputWithIconClass,
+  filterSelectClass,
+} from '../../../shared/styles/controlClasses';
 
 export const SuppliersPage = () => {
   const {
@@ -40,6 +47,14 @@ export const SuppliersPage = () => {
 
     return matchesSearch && matchesStatus;
   });
+  const {
+    pageItems: pageSuppliers,
+    currentPage,
+    totalPages,
+    totalItems,
+    startIndex,
+    setPage,
+  } = usePagination(filteredSuppliers, JSON.stringify([searchTerm, statusFilter]));
 
   const handleOpenCreate = () => {
     setEditingSupplier(null);
@@ -144,7 +159,7 @@ export const SuppliersPage = () => {
               placeholder="Buscar por nombre, RUC, email..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-white pl-9 pr-4 py-2 rounded-lg text-xs border border-gray-200 focus:outline-none focus:border-[#609b2e]"
+              className={filterInputWithIconClass}
             />
           </div>
           <div className="flex items-center gap-2">
@@ -153,7 +168,7 @@ export const SuppliersPage = () => {
               id="supplier-status-filter"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-white text-xs py-2 px-3 rounded-lg border border-gray-200 font-semibold focus:outline-none focus:border-[#609b2e]"
+              className={filterSelectClass}
             >
               <option value="Todos">Todos</option>
               <option value="Activo">Activo</option>
@@ -216,11 +231,11 @@ export const SuppliersPage = () => {
                   </td>
                 </tr>
               ) : (
-                filteredSuppliers.map((item, index) => {
+                pageSuppliers.map((item, index) => {
                   const isActive = item.state === ACTIVE_STATE;
                   return (
                     <tr key={item.id || item._id} className="hover:bg-gray-50/50 transition-colors">
-                      <td className="py-3 px-3 font-semibold text-gray-500">{index + 1}</td>
+                      <td className="py-3 px-3 font-semibold text-gray-500">{startIndex + index + 1}</td>
                       <td className="py-3 px-3 font-bold text-gray-900">{item.commercialName}</td>
                       <td className="py-3 px-3 font-semibold text-gray-700">{item.ruc}</td>
                       <td className="py-3 px-3 text-gray-700">{item.phone}</td>
@@ -228,8 +243,8 @@ export const SuppliersPage = () => {
                       <td className="py-3 px-3 text-gray-500 truncate max-w-xs">{item.address}</td>
                       <td className="py-3 px-3">
                         <span
-                          className={`inline-block px-3 py-1 rounded-full text-[10px] font-bold uppercase ${
-                            isActive ? 'bg-[#bbf7d0] text-[#166534]' : 'bg-[#fca5a5] text-[#991b1b]'
+                          className={`inline-block rounded-full px-3 py-1 text-[10px] font-bold uppercase ${
+                            isActive ? entityStatusClasses.active : entityStatusClasses.inactive
                           }`}
                         >
                           {isActive ? 'ACTIVO' : 'INACTIVO'}
@@ -262,6 +277,14 @@ export const SuppliersPage = () => {
             </tbody>
           </table>
         </div>
+        <PaginationControls
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          startIndex={startIndex}
+          pageSize={DEFAULT_PAGE_SIZE}
+          onPageChange={setPage}
+        />
       </div>
 
       {isModalOpen && (

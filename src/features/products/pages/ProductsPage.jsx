@@ -6,6 +6,13 @@ import { Search, Plus } from 'lucide-react';
 import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
 import { ACTIVE_STATE } from '../../../shared/constants/domain';
 import { formatCurrency, formatDate } from '../../../shared/utils/formatters';
+import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
+import { PaginationControls } from '../../../shared/components/PaginationControls';
+import {
+  entityStatusClasses,
+  filterInputWithIconClass,
+  filterSelectClass,
+} from '../../../shared/styles/controlClasses';
 
 export const ProductsPage = () => {
   const {
@@ -40,6 +47,14 @@ export const ProductsPage = () => {
 
     return matchesSearch && matchesStatus;
   });
+  const {
+    pageItems: pageProducts,
+    currentPage,
+    totalPages,
+    totalItems,
+    startIndex,
+    setPage,
+  } = usePagination(filteredProducts, JSON.stringify([searchTerm, statusFilter]));
 
   const handleOpenCreate = () => {
     setEditingProduct(null);
@@ -144,7 +159,7 @@ export const ProductsPage = () => {
               placeholder="Buscar por nombre, descripción, unidad..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-white pl-9 pr-4 py-2 rounded-lg text-xs border border-gray-200 focus:outline-none focus:border-[#609b2e]"
+              className={filterInputWithIconClass}
             />
           </div>
           <div className="flex items-center gap-2">
@@ -153,7 +168,7 @@ export const ProductsPage = () => {
               id="product-status-filter"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-white text-xs py-2 px-3 rounded-lg border border-gray-200 font-semibold focus:outline-none focus:border-[#609b2e]"
+              className={filterSelectClass}
             >
               <option value="Todos">Todos</option>
               <option value="Activo">Activo</option>
@@ -219,11 +234,11 @@ export const ProductsPage = () => {
                   </td>
                 </tr>
               ) : (
-                filteredProducts.map((item, index) => {
+                pageProducts.map((item, index) => {
                   const isActive = item.state === ACTIVE_STATE;
                   return (
                     <tr key={item.id || item._id || `${item.name || 'product'}-${index}`} className="hover:bg-gray-50/50 transition-colors">
-                      <td className="py-3 px-3 font-semibold text-gray-500">{index + 1}</td>
+                      <td className="py-3 px-3 font-semibold text-gray-500">{startIndex + index + 1}</td>
                       <td className="py-3 px-3 font-bold text-gray-700">{item.categoryId ?? '-'}</td>
                       <td className="py-3 px-3 font-bold text-gray-700">{item.supplierId ?? '-'}</td>
                       <td className="py-3 px-3 font-bold text-gray-900">{item.name}</td>
@@ -238,8 +253,8 @@ export const ProductsPage = () => {
                       </td>
                       <td className="py-3 px-3">
                         <span
-                          className={`inline-block px-3 py-1 rounded-full text-[10px] font-bold uppercase ${
-                            isActive ? 'bg-[#bbf7d0] text-[#166534]' : 'bg-[#fca5a5] text-[#991b1b]'
+                          className={`inline-block rounded-full px-3 py-1 text-[10px] font-bold uppercase ${
+                            isActive ? entityStatusClasses.active : entityStatusClasses.inactive
                           }`}
                         >
                           {isActive ? 'ACTIVO' : 'INACTIVO'}
@@ -272,6 +287,14 @@ export const ProductsPage = () => {
             </tbody>
           </table>
         </div>
+        <PaginationControls
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          startIndex={startIndex}
+          pageSize={DEFAULT_PAGE_SIZE}
+          onPageChange={setPage}
+        />
       </div>
 
       {isModalOpen && (

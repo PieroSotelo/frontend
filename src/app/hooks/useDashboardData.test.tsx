@@ -1,0 +1,109 @@
+// @vitest-environment jsdom
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { getSaleOrders, getStockMovements, getWarehouses } from '../../shared/api/clientApi'
+import { getPersonAnalytics } from '../../features/customers/services/personAnalyticsService'
+import { getProductAnalytics } from '../../features/products/services/productAnalyticsService'
+import { getSupplierAnalytics } from '../../features/suppliers/services/supplierAnalyticsService'
+import { useDashboardData } from './useDashboardData'
+
+vi.mock('../../shared/api/clientApi', () => ({
+  getSaleOrders: vi.fn(),
+  getStockMovements: vi.fn(),
+  getWarehouses: vi.fn(),
+}))
+vi.mock('../../features/customers/services/personAnalyticsService', () => ({
+  getPersonAnalytics: vi.fn(),
+}))
+vi.mock('../../features/products/services/productAnalyticsService', () => ({
+  getProductAnalytics: vi.fn(),
+}))
+vi.mock('../../features/suppliers/services/supplierAnalyticsService', () => ({
+  getSupplierAnalytics: vi.fn(),
+}))
+
+const deferred = <T,>() => {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((resolvePromise) => {
+    resolve = resolvePromise
+  })
+  return { promise, resolve }
+}
+
+describe('useDashboardData', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('updates each module as soon as its request resolves', async () => {
+    const productsRequest = deferred<Awaited<ReturnType<typeof getProductAnalytics>>>()
+    const peopleRequest = deferred<Awaited<ReturnType<typeof getPersonAnalytics>>>()
+    vi.mocked(getProductAnalytics).mockReturnValue(productsRequest.promise)
+    vi.mocked(getPersonAnalytics).mockReturnValue(peopleRequest.promise)
+    vi.mocked(getSupplierAnalytics).mockResolvedValue({
+      regions: [],
+      provinces: [],
+      contacts: [],
+      contactCoverage: [],
+      completeness: [],
+    })
+    vi.mocked(getWarehouses).mockResolvedValue([])
+    vi.mocked(getSaleOrders).mockResolvedValue([])
+    vi.mocked(getStockMovements).mockResolvedValue([])
+
+    const { result } = renderHook(() => useDashboardData())
+
+    await act(async () => {
+      productsRequest.resolve({
+        categories: [],
+        suppliers: [],
+        priceRanges: [],
+        inventory: [],
+        expiration: [],
+      })
+    })
+    await waitFor(() => expect(result.current.dashboardData.products.data).not.toBeNull())
+
+    expect(result.current.dashboardData.products.loading).toBe(false)
+    expect(result.current.dashboardData.people.loading).toBe(true)
+
+    await act(async () => {
+      peopleRequest.resolve({
+        roles: [],
+        locations: [],
+        rolesByLocation: [],
+        contacts: [],
+        documents: [],
+      })
+    })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.dashboardData.people.data).not.toBeNull()
+  })
+
+  it('shows an error for a failed resource without discarding other results', async () => {
+    vi.mocked(getProductAnalytics).mockRejectedValue(new Error('products offline'))
+    vi.mocked(getPersonAnalytics).mockResolvedValue({
+      roles: [{ role: 'CLI', person_count: 1 }],
+      locations: [],
+      rolesByLocation: [],
+      contacts: [],
+      documents: [],
+    })
+    vi.mocked(getSupplierAnalytics).mockResolvedValue({
+      regions: [],
+      provinces: [],
+      contacts: [],
+      contactCoverage: [],
+      completeness: [],
+    })
+    vi.mocked(getWarehouses).mockResolvedValue([])
+    vi.mocked(getSaleOrders).mockResolvedValue([])
+    vi.mocked(getStockMovements).mockResolvedValue([])
+
+    const { result } = renderHook(() => useDashboardData())
+
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.dashboardData.products.error).toBeTruthy()
+    expect(result.current.dashboardData.people.data?.roles).toHaveLength(1)
+  })
+})

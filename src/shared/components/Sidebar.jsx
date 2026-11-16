@@ -7,8 +7,7 @@ import {
   Warehouse,
   TrendingUp, 
   ArrowLeftRight, 
-  Boxes, 
-  LogOut 
+  Boxes
 } from 'lucide-react';
 
 export const Sidebar = ({ activeView, onNavigate }) => {
@@ -62,13 +61,6 @@ export const Sidebar = ({ activeView, onNavigate }) => {
         </nav>
       </div>
 
-      {/* Botón Cerrar Sesión */}
-      <div className="pt-4 border-t border-white/20">
-        <button aria-label="Cerrar sesión" title="Cerrar sesión" className="flex w-full cursor-pointer items-center justify-center gap-2 px-2 py-2 text-xs font-semibold text-red-400 transition-colors hover:text-red-300 lg:justify-start">
-          <LogOut size={18} />
-          <span className="hidden lg:inline">Cerrar Sesión</span>
-        </button>
-      </div>
     </aside>
   );
 };

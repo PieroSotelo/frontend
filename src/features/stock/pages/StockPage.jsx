@@ -1,14 +1,23 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Eye, Search, X } from 'lucide-react';
-import { getProducts, getStocks, getWarehouses } from '../../../shared/api/clientApi';
-import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
+import { useStock } from '../hooks/useStock';
 import { formatDateTime } from '../../../shared/utils/formatters';
+import { ACTIVE_STATE, INACTIVE_STATE } from '../../../shared/constants/domain';
+import { useAccessibleDialog } from '../../../shared/hooks/useAccessibleDialog';
+import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
+import { PaginationControls } from '../../../shared/components/PaginationControls';
+import {
+  entityStatusClasses,
+  filterInputClass,
+  filterSelectClass,
+  iconActionButtonClass,
+} from '../../../shared/styles/controlClasses';
 
 const stockStatuses = [
-  { value: 'A', label: 'Activo', badge: 'bg-green-100 text-green-700' },
-  { value: 'I', label: 'Inactivo', badge: 'bg-red-100 text-red-700' },
-  { value: 'AVAILABLE', label: 'Disponible', badge: 'bg-green-100 text-green-700' },
-  { value: 'OUT_OF_STOCK', label: 'Agotado', badge: 'bg-red-100 text-red-700' },
+  { value: ACTIVE_STATE, label: 'Activo', badge: entityStatusClasses.active },
+  { value: INACTIVE_STATE, label: 'Inactivo', badge: entityStatusClasses.inactive },
+  { value: 'AVAILABLE', label: 'Disponible', badge: entityStatusClasses.active },
+  { value: 'OUT_OF_STOCK', label: 'Agotado', badge: entityStatusClasses.inactive },
   { value: 'PENDING', label: 'En revisión', badge: 'bg-amber-100 text-amber-700' },
 ];
 const getId = (record) => record?.id ?? record?._id ?? '';
@@ -18,32 +27,11 @@ const getStatus = (status) => stockStatuses.find((item) => item.value === status
 };
 
 export const StockPage = () => {
-  const [stocks, setStocks] = useState([]);
-  const [products, setProducts] = useState([]);
-  const [warehouses, setWarehouses] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const { stocks, products, warehouses, loading, error, loadData } = useStock();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedStock, setSelectedStock] = useState(null);
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const [stockData, productData, warehouseData] = await Promise.all([getStocks(), getProducts(), getWarehouses()]);
-      setStocks(stockData);
-      setProducts(productData);
-      setWarehouses(warehouseData);
-    } catch (loadError) {
-      console.error('Error al cargar los registros de stock:', loadError);
-      setError(getApiErrorMessage(loadError, 'No se pudo cargar el stock desde la API.'));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { void loadData(); }, [loadData]);
+  const stockDialogRef = useAccessibleDialog(Boolean(selectedStock), () => setSelectedStock(null));
 
   const productsById = useMemo(() => new Map(products.map((product) => [String(getId(product)), product])), [products]);
   const warehousesById = useMemo(() => new Map(warehouses.map((warehouse) => [String(getId(warehouse)), warehouse])), [warehouses]);
@@ -62,6 +50,14 @@ export const StockPage = () => {
     ].some((value) => String(value ?? '').toLowerCase().includes(term));
     return matchesStatus && matchesSearch;
   });
+  const {
+    pageItems: pageStocks,
+    currentPage,
+    totalPages,
+    totalItems,
+    startIndex,
+    setPage,
+  } = usePagination(filteredStocks, `${search}\u0000${statusFilter}`);
 
   return (
     <main className="space-y-6 p-6 md:p-8">
@@ -75,7 +71,7 @@ export const StockPage = () => {
       </section>
 
       <section className="space-y-4 rounded-xl bg-white p-6 shadow-sm">
-        {error && <div role="alert" className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">{error}<button onClick={() => void loadData()} className="font-bold underline">Reintentar</button></div>}
+        {error && <div role="alert" className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">{error}<button type="button" onClick={() => void loadData()} className="font-bold underline">Reintentar</button></div>}
         <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
           <h2 className="text-lg font-bold text-gray-900">Gestión de Stock</h2>
         </div>
@@ -83,10 +79,10 @@ export const StockPage = () => {
         <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-[#fafafa] p-3 sm:flex-row sm:items-center">
           <div className="flex flex-1 items-center gap-2">
             <Search size={16} className="text-gray-400" />
-            <input aria-label="Buscar stock" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por producto, almacén o cantidad" className="w-full bg-transparent text-sm outline-none" />
+            <input aria-label="Buscar stock" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por producto, almacén o cantidad" className={`${filterInputClass} border-0 bg-transparent text-sm`} />
           </div>
           <label className="flex items-center gap-2 text-xs text-gray-600">Estado:
-            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#609b2e]">
+            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className={filterSelectClass}>
               <option value="all">Todos</option>{stockStatuses.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
             </select>
           </label>
@@ -101,7 +97,7 @@ export const StockPage = () => {
               {loading ? <tr><td colSpan="7" className="py-8 text-center text-gray-400">Cargando stock...</td></tr>
                 : error ? <tr><td colSpan="7" className="py-8 text-center text-red-600">{error}</td></tr>
                   : filteredStocks.length === 0 ? <tr><td colSpan="7" className="py-8 text-center text-gray-400">No hay registros de stock.</td></tr>
-                    : filteredStocks.map((stock) => {
+                    : pageStocks.map((stock) => {
                       const status = getStatus(stock.status);
                       return <tr key={stock.id} className="hover:bg-gray-50">
                         <td className="px-3 py-3 font-semibold text-gray-500">{stock.id}</td>
@@ -110,20 +106,28 @@ export const StockPage = () => {
                         <td className="px-3 py-3 font-semibold text-gray-800">{stock.quantity ?? '—'}</td>
                         <td className="px-3 py-3"><span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${status.badge}`}>{status.label}</span></td>
                         <td className="px-3 py-3 text-gray-600">{formatDateTime(stock.lastUpdate)}</td>
-                        <td className="px-3 py-3 text-center"><button type="button" title="Ver información" onClick={() => setSelectedStock(stock)} className="rounded p-1 text-gray-500 hover:bg-[#e8f5e9] hover:text-[#2e7d32]"><Eye size={17} /></button></td>
+                        <td className="px-3 py-3 text-center"><button type="button" aria-label={`Ver información de stock ${stock.id ?? ''}`} onClick={() => setSelectedStock(stock)} className={iconActionButtonClass}><Eye size={17} /></button></td>
                       </tr>;
                     })}
             </tbody>
           </table>
         </div>
+        <PaginationControls
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          startIndex={startIndex}
+          pageSize={DEFAULT_PAGE_SIZE}
+          onPageChange={setPage}
+        />
       </section>
 
       {selectedStock && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setSelectedStock(null)}>
-          <section role="dialog" aria-modal="true" aria-label="Detalle de stock" onClick={(event) => event.stopPropagation()} className="w-full max-w-lg overflow-hidden rounded-xl bg-white shadow-2xl">
+          <section ref={stockDialogRef} role="dialog" aria-modal="true" aria-labelledby="stock-detail-title" tabIndex={-1} onClick={(event) => event.stopPropagation()} className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white shadow-2xl">
             <header className="flex items-center justify-between border-b border-[#d0e8d0] bg-[#f1f8f1] px-5 py-4">
-              <div className="flex items-center gap-3 text-[#2e7d32]"><span className="text-2xl">📦</span><strong className="text-sm">LOS QUEENS AGRO S.A.C.</strong></div>
-              <button onClick={() => setSelectedStock(null)} aria-label="Cerrar detalle" className="text-gray-500"><X size={19} /></button>
+              <div className="flex items-center gap-3 text-[#2e7d32]"><span className="text-2xl">📦</span><strong id="stock-detail-title" className="text-sm">Detalle de stock · LOS QUEENS AGRO S.A.C.</strong></div>
+              <button type="button" onClick={() => setSelectedStock(null)} aria-label="Cerrar detalle" className="text-gray-500"><X size={19} /></button>
             </header>
             <div className="flex justify-between gap-3 border-b border-gray-100 bg-gray-50 px-5 py-4 text-xs text-gray-600"><span><strong>Fecha:</strong> {formatDateTime(selectedStock.lastUpdate)}</span><span><strong>Estado:</strong> {getStatus(selectedStock.status).label}</span></div>
             <div className="divide-y divide-gray-100 py-2">
