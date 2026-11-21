@@ -10,6 +10,7 @@ import {
   entityStatusClasses,
   filterInputWithIconClass,
   filterSelectClass,
+  primaryActionButtonClass,
 } from '../../../shared/styles/controlClasses';
 
 export const WarehousesPage = () => {
@@ -67,19 +68,26 @@ export const WarehousesPage = () => {
   };
 
   const handleSaveWarehouse = async (payload) => {
-    if (editingWarehouse) {
-      await updateWarehouse(editingWarehouse.id || editingWarehouse._id, payload);
-    } else {
-      await createWarehouse(payload);
-    }
+    setActionError('');
+    setSuccessMessage('');
+    try {
+      if (editingWarehouse) {
+        await updateWarehouse(editingWarehouse.id || editingWarehouse._id, payload);
+      } else {
+        await createWarehouse(payload);
+      }
 
-    setIsModalOpen(false);
-    const refreshed = await refetch();
-    setSuccessMessage(
-      refreshed
-        ? `Almacén ${editingWarehouse ? 'actualizado' : 'creado'} correctamente.`
-        : 'Almacén guardado, pero no se pudo actualizar la lista. Reintenta la carga.',
-    );
+      setIsModalOpen(false);
+      const refreshed = await refetch();
+      setSuccessMessage(
+        refreshed
+          ? `Almacén ${editingWarehouse ? 'actualizado' : 'creado'} correctamente.`
+          : 'Almacén guardado, pero no se pudo actualizar la lista. Reintenta la carga.',
+      );
+    } catch (saveError) {
+      console.error('Error al guardar almacén:', saveError);
+      throw saveError;
+    }
   };
 
   const handleDeleteOrToggle = async (warehouse) => {
@@ -135,7 +143,7 @@ export const WarehousesPage = () => {
           <button
             type="button"
             onClick={handleOpenCreate}
-            className="flex cursor-pointer items-center gap-2 rounded-lg bg-[#609b2e] px-4 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#4d7c24]"
+            className={primaryActionButtonClass}
           >
             <Plus size={16} />
             NUEVO ALMACÉN

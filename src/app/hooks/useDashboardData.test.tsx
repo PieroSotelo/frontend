@@ -1,16 +1,25 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getSaleOrders, getStockMovements, getWarehouses } from '../../shared/api/clientApi'
+import { getSaleOrders, getWarehouses } from '../../shared/api/clientApi'
 import { getPersonAnalytics } from '../../features/customers/services/personAnalyticsService'
 import { getProductAnalytics } from '../../features/products/services/productAnalyticsService'
 import { getSupplierAnalytics } from '../../features/suppliers/services/supplierAnalyticsService'
 import { useDashboardData } from './useDashboardData'
+import {
+  getMovementAnalytics,
+  getSalesAnalytics,
+  getStockAnalytics,
+} from '../dashboardAnalyticsService'
 
 vi.mock('../../shared/api/clientApi', () => ({
   getSaleOrders: vi.fn(),
-  getStockMovements: vi.fn(),
   getWarehouses: vi.fn(),
+}))
+vi.mock('../dashboardAnalyticsService', () => ({
+  getMovementAnalytics: vi.fn(),
+  getSalesAnalytics: vi.fn(),
+  getStockAnalytics: vi.fn(),
 }))
 vi.mock('../../features/customers/services/personAnalyticsService', () => ({
   getPersonAnalytics: vi.fn(),
@@ -49,7 +58,9 @@ describe('useDashboardData', () => {
     })
     vi.mocked(getWarehouses).mockResolvedValue([])
     vi.mocked(getSaleOrders).mockResolvedValue([])
-    vi.mocked(getStockMovements).mockResolvedValue([])
+    vi.mocked(getMovementAnalytics).mockResolvedValue([])
+    vi.mocked(getSalesAnalytics).mockResolvedValue({ monthly: [], paymentMethods: [] })
+    vi.mocked(getStockAnalytics).mockResolvedValue([])
 
     const { result } = renderHook(() => useDashboardData())
 
@@ -98,7 +109,9 @@ describe('useDashboardData', () => {
     })
     vi.mocked(getWarehouses).mockResolvedValue([])
     vi.mocked(getSaleOrders).mockResolvedValue([])
-    vi.mocked(getStockMovements).mockResolvedValue([])
+    vi.mocked(getMovementAnalytics).mockResolvedValue([])
+    vi.mocked(getSalesAnalytics).mockResolvedValue({ monthly: [], paymentMethods: [] })
+    vi.mocked(getStockAnalytics).mockResolvedValue([])
 
     const { result } = renderHook(() => useDashboardData())
 

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CalendarDays, MapPinned, RefreshCw, ShieldCheck, TrendingUp, Users } from 'lucide-react';
 import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
+import { useRequestGeneration } from '../../../shared/hooks/useRequestGeneration';
 import {
   getPersonAnalytics,
   getPersonRegistrationTrend,
@@ -75,6 +76,19 @@ const CoverageRing = ({ value, total, color, label }) => {
 };
 
 export const PersonAnalyticsDashboard = ({ refreshKey = 0 }) => {
+  const {
+    nextRequestId: nextAnalyticsRequestId,
+    isCurrentRequest: isCurrentAnalyticsRequest,
+  } = useRequestGeneration();
+  const {
+    nextRequestId: nextRegistrationRequestId,
+    isCurrentRequest: isCurrentRegistrationRequest,
+  } = useRequestGeneration();
+  const {
+    nextRequestId: nextLocationRequestId,
+    isCurrentRequest: isCurrentLocationRequest,
+    invalidateRequests: invalidateLocationRequests,
+  } = useRequestGeneration();
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -87,35 +101,45 @@ export const PersonAnalyticsDashboard = ({ refreshKey = 0 }) => {
   const [locationError, setLocationError] = useState('');
 
   const loadAnalytics = useCallback(async () => {
+    const requestId = nextAnalyticsRequestId();
     setLoading(true);
     setError('');
     try {
-      setAnalytics(await getPersonAnalytics());
+      const result = await getPersonAnalytics();
+      if (!isCurrentAnalyticsRequest(requestId)) return;
+      setAnalytics(result);
     } catch (loadError) {
+      if (!isCurrentAnalyticsRequest(requestId)) return;
       console.error('Error al cargar los indicadores analíticos de personas:', loadError);
       setError(getApiErrorMessage(loadError, 'No se pudieron cargar los indicadores de personas.'));
     } finally {
-      setLoading(false);
+      if (isCurrentAnalyticsRequest(requestId)) setLoading(false);
     }
-  }, []);
+  }, [isCurrentAnalyticsRequest, nextAnalyticsRequestId]);
 
   const loadRegistrationTrend = useCallback(async () => {
+    const requestId = nextRegistrationRequestId();
     setRegistrationLoading(true);
     setRegistrationError('');
     try {
-      setRegistrationTrend(await getPersonRegistrationTrend(registrationMonths));
+      const result = await getPersonRegistrationTrend(registrationMonths);
+      if (!isCurrentRegistrationRequest(requestId)) return;
+      setRegistrationTrend(result);
     } catch (loadError) {
+      if (!isCurrentRegistrationRequest(requestId)) return;
       console.error('Error al cargar las altas mensuales de personas:', loadError);
       setRegistrationError(getApiErrorMessage(loadError, 'No se pudo cargar la tendencia de altas.'));
     } finally {
-      setRegistrationLoading(false);
+      if (isCurrentRegistrationRequest(requestId)) setRegistrationLoading(false);
     }
-  }, [registrationMonths]);
+  }, [isCurrentRegistrationRequest, nextRegistrationRequestId, registrationMonths]);
 
   useEffect(() => {
+    invalidateLocationRequests();
+    setLocationLoading(false);
     void loadAnalytics();
     setLocationFilters({ role: '', region: '' });
-  }, [loadAnalytics, refreshKey]);
+  }, [invalidateLocationRequests, loadAnalytics, refreshKey]);
 
   useEffect(() => {
     void loadRegistrationTrend();
@@ -213,6 +237,7 @@ export const PersonAnalyticsDashboard = ({ refreshKey = 0 }) => {
 
   const handleRoleLocationSearch = async (event) => {
     event.preventDefault();
+    const requestId = nextLocationRequestId();
     setLocationLoading(true);
     setLocationError('');
     try {
@@ -220,12 +245,14 @@ export const PersonAnalyticsDashboard = ({ refreshKey = 0 }) => {
         Object.entries(locationFilters).filter(([, value]) => value.trim()),
       );
       const filteredSummary = await getRoleLocationAnalytics(filters);
+      if (!isCurrentLocationRequest(requestId)) return;
       setAnalytics((current) => current ? { ...current, rolesByLocation: filteredSummary } : current);
     } catch (loadError) {
+      if (!isCurrentLocationRequest(requestId)) return;
       console.error('Error al filtrar el resumen por rol y región:', loadError);
       setLocationError(getApiErrorMessage(loadError, 'No se pudo filtrar el resumen por rol y región.'));
     } finally {
-      setLocationLoading(false);
+      if (isCurrentLocationRequest(requestId)) setLocationLoading(false);
     }
   };
 

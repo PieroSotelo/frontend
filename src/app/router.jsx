@@ -24,12 +24,12 @@ function App() {
   const [currentView, setCurrentView] = useState('home');
 
   return (
-    <div className="flex h-screen w-screen bg-[#e5e7eb] overflow-hidden">
+    <div className="flex h-screen w-screen flex-col-reverse overflow-hidden bg-[#e5e7eb] md:flex-row">
       {/* Sidebar fijo a la izquierda */}
       <Sidebar activeView={currentView} onNavigate={setCurrentView} />
 
       {/* Área del contenido principal responsiva */}
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
         {currentView === 'home' && <HomePage />}
         {currentView === 'products' && <ProductsPage />}
         {currentView === 'persons' && <CustomersPage />}

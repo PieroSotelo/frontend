@@ -8,9 +8,9 @@ const sum = (values: Array<number | undefined>): number =>
   )
 
 export const summarizeDashboard = (data: DashboardData) => {
-  const movementTypes = (data.movements.data ?? []).map((movement) => movement.movementType?.toUpperCase())
-  const entryCount = movementTypes.filter((type) => type === 'E' || type === 'IN').length
-  const exitCount = movementTypes.filter((type) => type === 'S' || type === 'OUT').length
+  const movementTypes = data.movementAnalytics.data ?? []
+  const movementCount = sum(movementTypes.map((movement) => movement.movement_count))
+  const movementQuantity = sum(movementTypes.map((movement) => movement.total_quantity))
   const productAnalytics = data.products.data
   const personAnalytics = data.people.data
   const supplierAnalytics = data.suppliers.data
@@ -23,8 +23,9 @@ export const summarizeDashboard = (data: DashboardData) => {
   const supplierCount = sum((supplierAnalytics?.completeness ?? []).map((item) => item.supplier_count))
   const completeSupplierCount = supplierAnalytics?.completeness
     .find((item) => item.profile_status === 'completo')?.supplier_count ?? 0
-  const stockUnits = sum((productAnalytics?.inventory ?? []).map((item) => item.total_quantity))
-  const inventoryProducts = sum((productAnalytics?.inventory ?? []).map((item) => item.product_count))
+  const stockUnits = sum((data.stockAnalytics.data ?? []).map((item) => item.total_quantity))
+  const inventoryProducts = sum((data.stockAnalytics.data ?? []).map((item) => item.product_count))
+  const salesMonths = data.salesAnalytics.data?.monthly ?? []
 
   return {
     productCount,
@@ -35,12 +36,11 @@ export const summarizeDashboard = (data: DashboardData) => {
     completeSupplierCount,
     warehouseCount: data.warehouses.data?.length ?? 0,
     activeWarehouseCount: (data.warehouses.data ?? []).filter((warehouse) => warehouse.state === ACTIVE_STATE).length,
-    saleCount: data.sales.data?.length ?? 0,
-    salesTotal: sum((data.sales.data ?? []).map((sale) => sale.total)),
+    saleCount: sum(salesMonths.map((month) => month.order_count)),
+    salesTotal: sum(salesMonths.map((month) => month.sales_total)),
     inventoryProducts,
     stockUnits,
-    entryCount,
-    exitCount,
-    movementCount: data.movements.data?.length ?? 0,
+    movementCount,
+    movementQuantity,
   }
 }

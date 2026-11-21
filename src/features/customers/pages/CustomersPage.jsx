@@ -11,6 +11,7 @@ import {
   entityStatusClasses,
   filterInputWithIconClass,
   filterSelectClass,
+  primaryActionButtonClass,
 } from '../../../shared/styles/controlClasses';
 
 const getApiErrorMessage = (error) => {
@@ -93,19 +94,24 @@ export const CustomersPage = () => {
   const handleSave = async (payload) => {
     setActionError('');
     setSuccessMessage('');
-    if (editingPerson) {
-      await updatePerson(editingPerson.id || editingPerson._id, payload);
-    } else {
-      await createPerson(payload);
+    try {
+      if (editingPerson) {
+        await updatePerson(editingPerson.id || editingPerson._id, payload);
+      } else {
+        await createPerson(payload);
+      }
+      closeModal();
+      const refreshed = await refetch();
+      setAnalyticsRefreshKey((key) => key + 1);
+      setSuccessMessage(
+        refreshed
+          ? `Persona ${editingPerson ? 'actualizada' : 'registrada'} correctamente.`
+          : 'Persona guardada, pero no se pudo actualizar la lista. Reintenta la carga.',
+      );
+    } catch (saveError) {
+      console.error('Error al guardar persona:', saveError);
+      throw saveError;
     }
-    closeModal();
-    const refreshed = await refetch();
-    setAnalyticsRefreshKey((key) => key + 1);
-    setSuccessMessage(
-      refreshed
-        ? `Persona ${editingPerson ? 'actualizada' : 'registrada'} correctamente.`
-        : 'Persona guardada, pero no se pudo actualizar la lista. Reintenta la carga.',
-    );
   };
 
   const handleStateChange = async (person) => {
@@ -169,7 +175,7 @@ export const CustomersPage = () => {
           type="button"
           onClick={() => void handleExport()}
           disabled={exporting}
-          className="flex cursor-pointer items-center gap-2 self-start rounded-lg bg-[#609b2e] px-4 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#4d7c24] disabled:cursor-wait disabled:opacity-60 sm:self-auto"
+          className={`${primaryActionButtonClass} self-start sm:self-auto`}
         >
           <Download size={15} />
           {exporting ? 'EXPORTANDO...' : 'EXPORTAR PERSONAS'}
@@ -188,7 +194,7 @@ export const CustomersPage = () => {
           <h2 className="text-base font-bold text-gray-800">Directorio de Personas</h2>
           <button
             onClick={openCreate}
-            className="flex cursor-pointer items-center gap-2 rounded-lg bg-[#609b2e] px-4 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#4d7c24]"
+            className={primaryActionButtonClass}
           >
             <Plus size={16} />
             NUEVA PERSONA
@@ -337,6 +343,7 @@ export const CustomersPage = () => {
           onClose={closeModal}
           onSave={handleSave}
           personToEdit={editingPerson}
+          key={editingPerson?.id ?? editingPerson?._id ?? 'new'}
         />
       )}
     </main>

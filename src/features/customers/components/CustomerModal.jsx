@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { useAccessibleDialog } from '../../../shared/hooks/useAccessibleDialog';
 
@@ -120,6 +120,15 @@ export const CustomerModal = ({ isOpen, onClose, onSave, personToEdit }) => {
   const isEditing = Boolean(personToEdit);
   const savingRef = useRef(false);
   const dialogRef = useAccessibleDialog(isOpen, onClose);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setFormData(createInitialFormState(personToEdit));
+    setTouched({});
+    setSubmitError('');
+    setSaving(false);
+    savingRef.current = false;
+  }, [isOpen, personToEdit]);
 
   if (!isOpen) return null;
 

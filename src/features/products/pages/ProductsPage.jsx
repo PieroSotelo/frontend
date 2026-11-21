@@ -12,7 +12,9 @@ import {
   entityStatusClasses,
   filterInputWithIconClass,
   filterSelectClass,
+  primaryActionButtonClass,
 } from '../../../shared/styles/controlClasses';
+import { filterProducts } from '../utils/productFilters';
 
 export const ProductsPage = () => {
   const {
@@ -33,20 +35,7 @@ export const ProductsPage = () => {
   const [successMessage, setSuccessMessage] = useState('');
   const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0);
 
-  const filteredProducts = (products || []).filter((item) => {
-    const matchesSearch =
-      item.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.mediaUnit?.toLowerCase().includes(searchTerm.toLowerCase());
-
-    const isActive = item.state === ACTIVE_STATE;
-    const matchesStatus =
-      statusFilter === 'Todos' ||
-      (statusFilter === 'Activo' && isActive) ||
-      (statusFilter === 'Inactivo' && !isActive);
-
-    return matchesSearch && matchesStatus;
-  });
+  const filteredProducts = filterProducts(products, searchTerm, statusFilter);
   const {
     pageItems: pageProducts,
     currentPage,
@@ -69,20 +58,25 @@ export const ProductsPage = () => {
   const handleSaveProduct = async (payload) => {
     setActionError('');
     setSuccessMessage('');
-    if (editingProduct) {
-      await updateProduct(editingProduct.id || editingProduct._id, payload);
-    } else {
-      await createProduct(payload);
-    }
+    try {
+      if (editingProduct) {
+        await updateProduct(editingProduct.id || editingProduct._id, payload);
+      } else {
+        await createProduct(payload);
+      }
 
-    setIsModalOpen(false);
-    const refreshed = await refetch();
-    setAnalyticsRefreshKey((key) => key + 1);
-    setSuccessMessage(
-      refreshed
-        ? `Producto ${editingProduct ? 'actualizado' : 'creado'} correctamente.`
-        : 'Producto guardado, pero no se pudo actualizar la lista. Reintenta la carga.',
-    );
+      setIsModalOpen(false);
+      const refreshed = await refetch();
+      setAnalyticsRefreshKey((key) => key + 1);
+      setSuccessMessage(
+        refreshed
+          ? `Producto ${editingProduct ? 'actualizado' : 'creado'} correctamente.`
+          : 'Producto guardado, pero no se pudo actualizar la lista. Reintenta la carga.',
+      );
+    } catch (saveError) {
+      console.error('Error al guardar producto:', saveError);
+      throw saveError;
+    }
   };
 
   const handleDeleteOrToggle = async (product) => {
@@ -141,8 +135,9 @@ export const ProductsPage = () => {
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <h2 className="text-base font-bold text-gray-800">Gestión de Productos</h2>
           <button
+            type="button"
             onClick={handleOpenCreate}
-            className="flex items-center gap-2 bg-[#609b2e] text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-[#4d7c24] transition-colors shadow-sm cursor-pointer"
+            className={primaryActionButtonClass}
           >
             <Plus size={16} />
             NUEVO PRODUCTO
@@ -303,6 +298,7 @@ export const ProductsPage = () => {
           onClose={() => setIsModalOpen(false)}
           onSave={handleSaveProduct}
           productToEdit={editingProduct}
+          key={editingProduct?.id ?? editingProduct?._id ?? 'new'}
         />
       )}
     </main>

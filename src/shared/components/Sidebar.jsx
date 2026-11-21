@@ -23,10 +23,10 @@ export const Sidebar = ({ activeView, onNavigate }) => {
   ];
 
   return (
-    <aside className="w-16 shrink-0 bg-[#213a17] p-2 text-white sm:w-20 sm:p-3 lg:w-64 lg:p-4">
+    <aside className="w-full shrink-0 bg-[#213a17] p-2 text-white md:w-16 md:p-3 lg:w-64 lg:p-4">
       <div>
         {/* Encabezado Logo / Título */}
-        <div className="mb-6 flex items-center justify-center gap-3 border-b border-white/20 pb-4 lg:justify-start">
+        <div className="mb-2 hidden items-center justify-center gap-3 border-b border-white/20 pb-4 lg:mb-6 lg:flex lg:justify-start">
           <div className="w-9 h-9 bg-[#86efac] rounded flex items-center justify-center font-bold text-[#213a17] text-xs">
             LQA
           </div>
@@ -37,24 +37,26 @@ export const Sidebar = ({ activeView, onNavigate }) => {
         </div>
 
         {/* Menú de Navegación */}
-        <nav className="space-y-1">
+        <nav aria-label="Navegación principal" className="flex gap-1 overflow-x-auto md:flex-col md:space-y-1 md:overflow-visible">
           {menuItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeView === item.view;
             return (
               <button
                 key={item.view}
+                type="button"
                 onClick={() => onNavigate(item.view)}
                 aria-label={item.label}
                 title={item.label}
-                className={`flex w-full cursor-pointer items-center justify-center gap-3 rounded-lg px-2 py-2.5 text-xs font-semibold transition-colors lg:justify-start lg:px-3 ${
+                aria-current={isActive ? 'page' : undefined}
+                className={`flex min-w-[4.5rem] flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-[10px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#86efac] md:min-w-0 md:flex-row md:gap-3 md:py-2.5 md:text-xs lg:justify-start lg:px-3 ${
                   isActive
                     ? 'bg-[#609b2e] text-white shadow'
                     : 'text-gray-200 hover:bg-white/10'
                 }`}
               >
                 <Icon size={18} />
-                <span className="hidden lg:inline">{item.label}</span>
+                <span className="whitespace-nowrap md:hidden lg:inline">{item.label}</span>
               </button>
             );
           })}

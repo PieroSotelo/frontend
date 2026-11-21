@@ -11,6 +11,7 @@ import {
   entityStatusClasses,
   filterInputWithIconClass,
   filterSelectClass,
+  primaryActionButtonClass,
 } from '../../../shared/styles/controlClasses';
 
 export const SuppliersPage = () => {
@@ -69,20 +70,25 @@ export const SuppliersPage = () => {
   const handleSaveSupplier = async (payload) => {
     setActionError('');
     setSuccessMessage('');
-    if (editingSupplier) {
-      await updateSupplier(editingSupplier.id || editingSupplier._id, payload);
-    } else {
-      await createSupplier(payload);
-    }
+    try {
+      if (editingSupplier) {
+        await updateSupplier(editingSupplier.id || editingSupplier._id, payload);
+      } else {
+        await createSupplier(payload);
+      }
 
-    setIsModalOpen(false);
-    const refreshed = await refetch();
-    setAnalyticsRefreshKey((key) => key + 1);
-    setSuccessMessage(
-      refreshed
-        ? `Proveedor ${editingSupplier ? 'actualizado' : 'creado'} correctamente.`
-        : 'Proveedor guardado, pero no se pudo actualizar la lista. Reintenta la carga.',
-    );
+      setIsModalOpen(false);
+      const refreshed = await refetch();
+      setAnalyticsRefreshKey((key) => key + 1);
+      setSuccessMessage(
+        refreshed
+          ? `Proveedor ${editingSupplier ? 'actualizado' : 'creado'} correctamente.`
+          : 'Proveedor guardado, pero no se pudo actualizar la lista. Reintenta la carga.',
+      );
+    } catch (saveError) {
+      console.error('Error al guardar proveedor:', saveError);
+      throw saveError;
+    }
   };
 
   const handleDeleteOrToggle = async (supplier) => {
@@ -142,7 +148,7 @@ export const SuppliersPage = () => {
           <h2 className="text-base font-bold text-gray-800">Gestión de Proveedores</h2>
           <button
             onClick={handleOpenCreate}
-            className="flex items-center gap-2 bg-[#609b2e] text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-[#4d7c24] transition-colors shadow-sm cursor-pointer"
+            className={primaryActionButtonClass}
           >
             <Plus size={16} />
             NUEVO PROVEEDOR
@@ -293,6 +299,7 @@ export const SuppliersPage = () => {
           onClose={() => setIsModalOpen(false)}
           onSave={handleSaveSupplier}
           supplierToEdit={editingSupplier}
+          key={editingSupplier?.id ?? editingSupplier?._id ?? 'new'}
         />
       )}
     </main>

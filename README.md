@@ -84,6 +84,12 @@ El dashboard también consulta `GET /persons/analytics/registration-trend` para
 graficar las altas mensuales y su promedio móvil de tres meses. Permite seleccionar
 entre 6 y 60 meses y advierte si existen registros sin una fecha de creación válida.
 
+El dashboard general muestra al menos un indicador de cada módulo: productos por
+categoría, personas por rol, proveedores por región, estado de almacenes, ventas
+mensuales y método de pago, stock por almacén y unidades por tipo de movimiento.
+Incluye cards por módulo y una tabla de ventas recientes. Las agregaciones de
+ventas, stock y movimientos se consumen desde el backend analítico.
+
 El módulo de Proveedores presenta sus resúmenes analíticos de regiones, provincias,
 cantidad y cobertura de contactos, y completitud de perfiles. El directorio y sus
 acciones operativas permanecen separados del dashboard.

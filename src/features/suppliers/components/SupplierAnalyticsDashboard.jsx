@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Building2, MapPinned, RefreshCw, ShieldCheck, Users } from 'lucide-react';
 import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
+import { useRequestGeneration } from '../../../shared/hooks/useRequestGeneration';
 import { getSupplierAnalytics } from '../services/supplierAnalyticsService';
 
 const colors = ['#245b31', '#4d8c46', '#82b977', '#b6d77c', '#668d32', '#9cbd56', '#a8a29e'];
@@ -138,22 +139,30 @@ const SupplierColumnChart = ({ title, description, items, labelField, total, lim
 };
 
 export const SupplierAnalyticsDashboard = ({ refreshKey = 0 }) => {
+  const {
+    nextRequestId,
+    isCurrentRequest,
+  } = useRequestGeneration();
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const loadAnalytics = useCallback(async () => {
+    const requestId = nextRequestId();
     setLoading(true);
     setError('');
     try {
-      setAnalytics(await getSupplierAnalytics());
+      const result = await getSupplierAnalytics();
+      if (!isCurrentRequest(requestId)) return;
+      setAnalytics(result);
     } catch (loadError) {
+      if (!isCurrentRequest(requestId)) return;
       console.error('Error al cargar los indicadores analíticos de proveedores:', loadError);
       setError(getApiErrorMessage(loadError, 'No se pudieron cargar los indicadores de proveedores.'));
     } finally {
-      setLoading(false);
+      if (isCurrentRequest(requestId)) setLoading(false);
     }
-  }, []);
+  }, [isCurrentRequest, nextRequestId]);
 
   useEffect(() => {
     void loadAnalytics();

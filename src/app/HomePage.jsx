@@ -1,7 +1,5 @@
 import React, { useMemo } from 'react';
 import {
-  ArrowDownToLine,
-  ArrowUpFromLine,
   Boxes,
   Handshake,
   Package,
@@ -13,6 +11,7 @@ import {
 import { formatCurrency, formatDateTime, formatQuantity } from '../shared/utils/formatters';
 import { useDashboardData } from './hooks/useDashboardData';
 import { summarizeDashboard } from './dashboardMetrics';
+import { DashboardCharts } from './DashboardCharts';
 
 const moduleLabels = {
   products: 'Productos',
@@ -20,7 +19,9 @@ const moduleLabels = {
   suppliers: 'Proveedores',
   warehouses: 'Almacenes',
   sales: 'Ventas',
-  movements: 'Movimientos',
+  salesAnalytics: 'Indicadores de ventas',
+  stockAnalytics: 'Indicadores de stock',
+  movementAnalytics: 'Indicadores de movimientos',
 };
 
 const DashboardMetric = ({ title, value, detail, Icon, tone = 'green' }) => {
@@ -39,32 +40,6 @@ const DashboardMetric = ({ title, value, detail, Icon, tone = 'green' }) => {
         <Icon size={21} aria-hidden="true" />
       </span>
     </article>
-  );
-};
-
-const ActivityBar = ({ label, count, total, color, Icon }) => {
-  const percentage = total ? (count / total) * 100 : 0;
-
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-3 text-xs">
-        <span className="flex items-center gap-2 font-semibold text-gray-700">
-          <Icon size={15} className={color} aria-hidden="true" />
-          {label}
-        </span>
-        <span className="font-bold text-gray-800">{count}</span>
-      </div>
-      <div
-        className="h-2.5 overflow-hidden rounded-full bg-gray-100"
-        role="img"
-        aria-label={`${label}: ${count} de ${total} movimientos`}
-      >
-        <div
-          className="h-full rounded-full bg-[#609b2e] transition-all"
-          style={{ width: `${percentage}%` }}
-        />
-      </div>
-    </div>
   );
 };
 
@@ -98,11 +73,9 @@ export const HomePage = () => {
         ? 'Cargando datos…'
         : detail;
 
-  const stockCount = dashboardData.products.error
+  const stockCount = dashboardData.stockAnalytics.error
     ? '—'
     : formatQuantity(metrics.stockUnits);
-  const movementTotal = metrics.entryCount + metrics.exitCount;
-  const unclassifiedMovements = Math.max(0, metrics.movementCount - movementTotal);
 
   return (
     <main className="space-y-6 p-6 md:p-8">
@@ -165,49 +138,28 @@ export const HomePage = () => {
           Icon={Warehouse}
         />
         <DashboardMetric
-          title="Ventas registradas"
-          value={metricValue('sales', metrics.saleCount)}
-          detail={metricDetail('sales', `${formatCurrency(metrics.salesTotal)} acumulados`)}
+          title="Ventas · últimos 12 meses"
+          value={metricValue('salesAnalytics', formatQuantity(metrics.saleCount))}
+          detail={metricDetail('salesAnalytics', `${formatCurrency(metrics.salesTotal)} acumulados`)}
           Icon={ShoppingCart}
         />
         <DashboardMetric
-          title="Unidades en inventario"
-          value={metricValue('products', stockCount)}
-          detail={metricDetail('products', `${metrics.inventoryProducts} productos en inventario`)}
+          title="Stock disponible"
+          value={metricValue('stockAnalytics', stockCount)}
+          detail={metricDetail('stockAnalytics', `${metrics.inventoryProducts} registros producto-almacén`)}
           Icon={Boxes}
+        />
+        <DashboardMetric
+          title="Movimientos de stock"
+          value={metricValue('movementAnalytics', formatQuantity(metrics.movementCount))}
+          detail={metricDetail('movementAnalytics', `${formatQuantity(metrics.movementQuantity)} unidades movidas`)}
+          Icon={Package}
         />
       </section>
 
-      <section aria-label="Resumen de operaciones" className="grid gap-4 xl:grid-cols-2">
-        <article className="space-y-5 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-          <div>
-            <h2 className="text-sm font-bold text-gray-900">Movimiento de inventario</h2>
-            <p className="mt-1 text-[11px] text-gray-500">
-              Entradas y salidas registradas en el kardex
-            </p>
-          </div>
-          {dashboardData.movements.error ? (
-            <p className="rounded-lg bg-gray-50 p-4 text-xs text-gray-500">
-              No se pudo obtener el resumen de movimientos.
-            </p>
-          ) : dashboardData.movements.loading && metrics.movementCount === 0 ? (
-            <p className="rounded-lg bg-gray-50 p-4 text-xs text-gray-500">Cargando movimientos…</p>
-          ) : metrics.movementCount === 0 ? (
-            <p className="rounded-lg bg-gray-50 p-4 text-xs text-gray-500">
-              Aún no hay movimientos de inventario registrados.
-            </p>
-          ) : (
-            <div className="space-y-4">
-              <ActivityBar label="Entradas" count={metrics.entryCount} total={movementTotal} color="text-green-700" Icon={ArrowDownToLine} />
-              <ActivityBar label="Salidas" count={metrics.exitCount} total={movementTotal} color="text-rose-700" Icon={ArrowUpFromLine} />
-              <p className="text-right text-[10px] text-gray-500">
-                {metrics.movementCount} movimientos totales
-                {unclassifiedMovements > 0 ? ` · ${unclassifiedMovements} con tipo no reconocido` : ''}
-              </p>
-            </div>
-          )}
-        </article>
+      <DashboardCharts dashboardData={dashboardData} />
 
+      <section aria-label="Resumen de operaciones">
         <article className="space-y-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
           <div>
             <h2 className="text-sm font-bold text-gray-900">Ventas recientes</h2>
@@ -250,9 +202,10 @@ export const HomePage = () => {
 
       <footer className="text-right text-[10px] text-gray-500">
         Los indicadores muestran los registros disponibles en los servicios conectados.
-        {dashboardData.products.error || dashboardData.sales.error || dashboardData.movements.error
-          ? ' Algunos totales pueden estar incompletos mientras haya servicios sin respuesta.'
-          : ` ${metrics.movementCount} movimientos y ${metrics.saleCount} ventas considerados.`}
+        {dashboardData.products.error || dashboardData.salesAnalytics.error || dashboardData.stockAnalytics.error
+          || dashboardData.movementAnalytics.error
+          ? ' Algunos indicadores pueden estar incompletos mientras haya servicios sin respuesta.'
+          : ` ${metrics.movementCount} movimientos y ${metrics.saleCount} ventas de los últimos 12 meses considerados.`}
       </footer>
     </main>
   );

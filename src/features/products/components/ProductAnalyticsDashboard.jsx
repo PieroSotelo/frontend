@@ -10,6 +10,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
+import { useRequestGeneration } from '../../../shared/hooks/useRequestGeneration';
 import {
   getExpiringProducts,
   getProductAnalytics,
@@ -192,6 +193,18 @@ const ProductDonut = ({ items, total }) => {
 const getProductId = (product) => String(product?.id ?? product?._id ?? '');
 
 export const ProductAnalyticsDashboard = ({ products = [], refreshKey = 0 }) => {
+  const {
+    nextRequestId: nextAnalyticsRequestId,
+    isCurrentRequest: isCurrentAnalyticsRequest,
+  } = useRequestGeneration();
+  const {
+    nextRequestId: nextExpiringRequestId,
+    isCurrentRequest: isCurrentExpiringRequest,
+  } = useRequestGeneration();
+  const {
+    nextRequestId: nextSalesRequestId,
+    isCurrentRequest: isCurrentSalesRequest,
+  } = useRequestGeneration();
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -207,43 +220,55 @@ export const ProductAnalyticsDashboard = ({ products = [], refreshKey = 0 }) => 
   const [salesFilterError, setSalesFilterError] = useState('');
 
   const loadAnalytics = useCallback(async () => {
+    const requestId = nextAnalyticsRequestId();
     setLoading(true);
     setError('');
     try {
-      setAnalytics(await getProductAnalytics());
+      const result = await getProductAnalytics();
+      if (!isCurrentAnalyticsRequest(requestId)) return;
+      setAnalytics(result);
     } catch (loadError) {
+      if (!isCurrentAnalyticsRequest(requestId)) return;
       console.error('Error al cargar los indicadores analíticos de productos:', loadError);
       setError(getApiErrorMessage(loadError, 'No se pudieron cargar los indicadores de productos.'));
     } finally {
-      setLoading(false);
+      if (isCurrentAnalyticsRequest(requestId)) setLoading(false);
     }
-  }, []);
+  }, [isCurrentAnalyticsRequest, nextAnalyticsRequestId]);
 
   const loadExpiringProducts = useCallback(async () => {
+    const requestId = nextExpiringRequestId();
     setExpiringLoading(true);
     setExpiringError('');
     try {
-      setExpiringProducts(await getExpiringProducts(expiringDays));
+      const result = await getExpiringProducts(expiringDays);
+      if (!isCurrentExpiringRequest(requestId)) return;
+      setExpiringProducts(result);
     } catch (loadError) {
+      if (!isCurrentExpiringRequest(requestId)) return;
       console.error('Error al cargar los productos próximos a vencer:', loadError);
       setExpiringError(getApiErrorMessage(loadError, 'No se pudieron cargar los productos próximos a vencer.'));
     } finally {
-      setExpiringLoading(false);
+      if (isCurrentExpiringRequest(requestId)) setExpiringLoading(false);
     }
-  }, [expiringDays]);
+  }, [expiringDays, isCurrentExpiringRequest, nextExpiringRequestId]);
 
   const loadSales = useCallback(async () => {
+    const requestId = nextSalesRequestId();
     setSalesLoading(true);
     setSalesError('');
     try {
-      setSales(await getProductSalesSummary(salesRequestFilters));
+      const result = await getProductSalesSummary(salesRequestFilters);
+      if (!isCurrentSalesRequest(requestId)) return;
+      setSales(result);
     } catch (loadError) {
+      if (!isCurrentSalesRequest(requestId)) return;
       console.error('Error al cargar el resumen de ventas por producto:', loadError);
       setSalesError(getApiErrorMessage(loadError, 'No se pudo cargar el resumen de ventas.'));
     } finally {
-      setSalesLoading(false);
+      if (isCurrentSalesRequest(requestId)) setSalesLoading(false);
     }
-  }, [salesRequestFilters]);
+  }, [isCurrentSalesRequest, nextSalesRequestId, salesRequestFilters]);
 
   useEffect(() => {
     void loadAnalytics();

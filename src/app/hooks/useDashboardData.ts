@@ -1,12 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getSaleOrders, getStockMovements, getWarehouses } from '../../shared/api/clientApi'
 import { getApiErrorMessage } from '../../shared/api/getApiErrorMessage'
-import { getProductAnalytics, type ProductAnalytics } from '../../features/products/services/productAnalyticsService'
-import { getPersonAnalytics, type PersonAnalytics } from '../../features/customers/services/personAnalyticsService'
-import { getSupplierAnalytics, type SupplierAnalytics } from '../../features/suppliers/services/supplierAnalyticsService'
+import {
+  loadDashboardMovementAnalytics,
+  loadDashboardPeople,
+  loadDashboardProducts,
+  loadDashboardSales,
+  loadDashboardSalesAnalytics,
+  loadDashboardStockAnalytics,
+  loadDashboardSuppliers,
+  loadDashboardWarehouses,
+} from '../services/dashboardService'
+import type {
+  MovementTypeSummary,
+  SalesAnalytics,
+  StockWarehouseSummary,
+} from '../dashboardAnalyticsService'
+import type {
+  ProductAnalytics,
+} from '../../features/products/services/productAnalyticsService'
+import type { PersonAnalytics } from '../../features/customers/services/personAnalyticsService'
+import type { SupplierAnalytics } from '../../features/suppliers/services/supplierAnalyticsService'
 import type {
   SaleOrder,
-  StockMovement,
   Warehouse,
 } from '../../shared/types/api'
 
@@ -22,7 +37,9 @@ export type DashboardData = {
   suppliers: DashboardResource<SupplierAnalytics>
   warehouses: DashboardResource<Warehouse[]>
   sales: DashboardResource<SaleOrder[]>
-  movements: DashboardResource<StockMovement[]>
+  salesAnalytics: DashboardResource<SalesAnalytics>
+  stockAnalytics: DashboardResource<StockWarehouseSummary[]>
+  movementAnalytics: DashboardResource<MovementTypeSummary[]>
 }
 
 const emptyResource = <T,>(): DashboardResource<T> => ({ data: null, error: null, loading: false })
@@ -33,7 +50,9 @@ const emptyDashboardData = (): DashboardData => ({
   suppliers: emptyResource(),
   warehouses: emptyResource(),
   sales: emptyResource(),
-  movements: emptyResource(),
+  salesAnalytics: emptyResource(),
+  stockAnalytics: emptyResource(),
+  movementAnalytics: emptyResource(),
 })
 
 export const useDashboardData = () => {
@@ -50,7 +69,9 @@ export const useDashboardData = () => {
       suppliers: { ...current.suppliers, loading: true },
       warehouses: { ...current.warehouses, loading: true },
       sales: { ...current.sales, loading: true },
-      movements: { ...current.movements, loading: true },
+      salesAnalytics: { ...current.salesAnalytics, loading: true },
+      stockAnalytics: { ...current.stockAnalytics, loading: true },
+      movementAnalytics: { ...current.movementAnalytics, loading: true },
     }))
 
     const loadResource = async <K extends keyof DashboardData>(
@@ -81,12 +102,14 @@ export const useDashboardData = () => {
     }
 
     const requests = [
-      loadResource('products', 'indicadores analíticos de productos', 'No se pudieron cargar los indicadores de productos.', getProductAnalytics),
-      loadResource('people', 'indicadores analíticos de personas', 'No se pudieron cargar los indicadores de personas.', getPersonAnalytics),
-      loadResource('suppliers', 'indicadores analíticos de proveedores', 'No se pudieron cargar los indicadores de proveedores.', getSupplierAnalytics),
-      loadResource('warehouses', 'almacenes', 'No se pudieron cargar los almacenes.', getWarehouses),
-      loadResource('sales', 'ventas', 'No se pudieron cargar las ventas.', getSaleOrders),
-      loadResource('movements', 'movimientos', 'No se pudieron cargar los movimientos.', getStockMovements),
+      loadResource('products', 'indicadores analíticos de productos', 'No se pudieron cargar los indicadores de productos.', loadDashboardProducts),
+      loadResource('people', 'indicadores analíticos de personas', 'No se pudieron cargar los indicadores de personas.', loadDashboardPeople),
+      loadResource('suppliers', 'indicadores analíticos de proveedores', 'No se pudieron cargar los indicadores de proveedores.', loadDashboardSuppliers),
+      loadResource('warehouses', 'almacenes', 'No se pudieron cargar los almacenes.', loadDashboardWarehouses),
+      loadResource('sales', 'ventas', 'No se pudieron cargar las ventas.', loadDashboardSales),
+      loadResource('salesAnalytics', 'indicadores analíticos de ventas', 'No se pudieron cargar los indicadores de ventas.', loadDashboardSalesAnalytics),
+      loadResource('stockAnalytics', 'indicadores analíticos de stock', 'No se pudieron cargar los indicadores de stock.', loadDashboardStockAnalytics),
+      loadResource('movementAnalytics', 'indicadores analíticos de movimientos', 'No se pudieron cargar los indicadores de movimientos.', loadDashboardMovementAnalytics),
     ]
 
     await Promise.all(requests)

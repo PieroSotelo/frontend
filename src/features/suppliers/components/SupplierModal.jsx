@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
 import { useAccessibleDialog } from '../../../shared/hooks/useAccessibleDialog';
@@ -31,6 +31,16 @@ export const SupplierModal = ({ isOpen, onClose, onSave, supplierToEdit }) => {
  const [submitError, setSubmitError] = useState('');
  const savingRef = useRef(false);
  const dialogRef = useAccessibleDialog(isOpen, onClose);
+
+ useEffect(() => {
+   if (!isOpen) return;
+   setFormData(createInitialFormState(supplierToEdit));
+   setErrors({});
+   setTouched({});
+   setSubmitError('');
+   setSaving(false);
+   savingRef.current = false;
+ }, [isOpen, supplierToEdit]);
 
   const validateField = (name, value) => {
     let errorMsg = '';
