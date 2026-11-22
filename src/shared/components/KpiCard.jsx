@@ -1,5 +1,15 @@
 import React  from 'react';
 
+/**
+ * @param {{
+ *   title: string,
+ *   count: string | number,
+ *   icon: import('lucide-react').LucideIcon,
+ *   iconBg: string,
+ *   borderColor?: string,
+ *   isAlert?: boolean
+ * }} props
+ */
 export const KpiCard = ({ title, count, icon: Icon, iconBg, borderColor, isAlert }) => {
     return (
         <div className = { `bg-white rounded-xl p-5 shadow-sm border flex items-center justify-between ${

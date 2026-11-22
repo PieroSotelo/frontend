@@ -1,4 +1,4 @@
-import { ACTIVE_STATE } from '../shared/constants/domain'
+import { ACTIVE_STATE, PERSON_ROLE } from '../shared/constants/domain'
 import type { DashboardData } from './hooks/useDashboardData'
 
 const sum = (values: Array<number | undefined>): number =>
@@ -19,7 +19,7 @@ export const summarizeDashboard = (data: DashboardData) => {
     .filter((item) => item.state === ACTIVE_STATE)
     .reduce((total, item) => total + item.product_count, 0) ?? 0
   const peopleCount = sum((personAnalytics?.roles ?? []).map((role) => role.person_count))
-  const adminCount = personAnalytics?.roles.find((role) => role.role === 'ADM')?.person_count ?? 0
+  const adminCount = personAnalytics?.roles.find((role) => role.role === PERSON_ROLE.ADMIN)?.person_count ?? 0
   const supplierCount = sum((supplierAnalytics?.completeness ?? []).map((item) => item.supplier_count))
   const completeSupplierCount = supplierAnalytics?.completeness
     .find((item) => item.profile_status === 'completo')?.supplier_count ?? 0

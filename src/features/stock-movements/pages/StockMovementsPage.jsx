@@ -10,16 +10,24 @@ import {
   iconActionButtonClass,
   movementStatusClasses,
 } from '../../../shared/styles/controlClasses';
+/** @typedef {import('../../../shared/types/api').Person} Person */
+/** @typedef {import('../../../shared/types/api').Product} Product */
+/** @typedef {import('../../../shared/types/api').StockMovement} StockMovement */
 
+/** @param {{id?: string | number, _id?: string} | null | undefined} record */
 const getId = (record) => record?.id ?? record?._id ?? '';
+/** @param {Person | undefined} person */
 const getPersonName = (person) => [person?.name, person?.lastName || person?.last_name].filter(Boolean).join(' ') || `ID: ${getId(person)}`;
+/** @param {Product | undefined} product */
 const getProductName = (product) => product?.name || `ID: ${getId(product)}`;
-const getMovementTypeLabel = (type) => ({ E: 'Entrada', IN: 'Entrada', S: 'Salida', OUT: 'Salida' })[type] || type || '—';
+const movementTypeLabels = /** @type {Record<string, string>} */ ({ E: 'Entrada', IN: 'Entrada', S: 'Salida', OUT: 'Salida' });
+/** @param {string | null | undefined} type */
+const getMovementTypeLabel = (type) => movementTypeLabels[type ?? ''] || type || '—';
 
 export const StockMovementsPage = () => {
   const { movements, people, products, warehouses, loading, error, loadData } = useStockMovements();
   const [search, setSearch] = useState('');
-  const [selectedMovement, setSelectedMovement] = useState(null);
+  const [selectedMovement, setSelectedMovement] = useState(/** @type {StockMovement | null} */ (null));
   const movementDialogRef = useAccessibleDialog(Boolean(selectedMovement), () => setSelectedMovement(null));
   const peopleById = useMemo(() => new Map(people.map((person) => [String(getId(person)), person])), [people]);
   const productsById = useMemo(() => new Map(products.map((product) => [String(getId(product)), product])), [products]);
@@ -79,11 +87,11 @@ export const StockMovementsPage = () => {
               <th className="px-3 py-3">ID</th><th className="px-3 py-3">Tipo</th><th className="px-3 py-3">Cantidad</th><th className="px-3 py-3">Motivo</th><th className="px-3 py-3">Producto</th><th className="px-3 py-3">Persona</th><th className="px-3 py-3">Almacén</th><th className="px-3 py-3">Fecha</th><th className="px-3 py-3"></th>
             </tr></thead>
             <tbody className="divide-y divide-gray-100">
-              {loading ? <tr><td colSpan="9" className="py-8 text-center text-gray-400">Cargando movimientos...</td></tr>
-                : error ? <tr><td colSpan="9" className="py-8 text-center text-red-600">{error}</td></tr>
-                  : filteredMovements.length === 0 ? <tr><td colSpan="9" className="py-8 text-center text-gray-400">No se encontraron movimientos de stock.</td></tr>
+              {loading ? <tr><td colSpan={9} className="py-8 text-center text-gray-400">Cargando movimientos...</td></tr>
+                : error ? <tr><td colSpan={9} className="py-8 text-center text-red-600">{error}</td></tr>
+                  : filteredMovements.length === 0 ? <tr><td colSpan={9} className="py-8 text-center text-gray-400">No se encontraron movimientos de stock.</td></tr>
                     : pageMovements.map((movement) => {
-                      const isEntry = ['E', 'IN'].includes(movement.movementType);
+                      const isEntry = ['E', 'IN'].includes(movement.movementType ?? '');
                       return <tr key={movement.id} className="hover:bg-gray-50">
                         <td className="px-3 py-3 font-semibold text-gray-500">{movement.id}</td>
                         <td className="px-3 py-3"><span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${isEntry ? movementStatusClasses.entry : movementStatusClasses.exit}`}>{isEntry ? <ArrowDownToLine size={12} /> : <ArrowUpFromLine size={12} />}{getMovementTypeLabel(movement.movementType)}</span></td>

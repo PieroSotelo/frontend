@@ -17,6 +17,16 @@ const createDashboardData = (): DashboardData => ({
     error: null,
     loading: false,
   },
+  productCatalog: {
+    data: [],
+    error: null,
+    loading: false,
+  },
+  productSales: {
+    data: [],
+    error: null,
+    loading: false,
+  },
   people: {
     data: {
       roles: [{ role: 'ADM', person_count: 2 }, { role: 'CLI', person_count: 2 }],

@@ -20,6 +20,23 @@ const createDashboardData = (): DashboardData => ({
     error: null,
     loading: false,
   },
+  productCatalog: {
+    data: [{ id: 'p-1', name: 'Fertilizante premium' }],
+    error: null,
+    loading: false,
+  },
+  productSales: {
+    data: [{
+      product_id: 'p-1',
+      order_count: 2,
+      units_sold: 5,
+      sales_total: 75,
+      first_sale_date: null,
+      last_sale_date: null,
+    }],
+    error: null,
+    loading: false,
+  },
   people: {
     data: {
       roles: [{ role: 'CLI', person_count: 7 }, { role: 'ADM', person_count: 1 }],
@@ -111,6 +128,16 @@ describe('getDashboardChartData', () => {
         { label: 'Inactivos', value: 1 },
       ],
       monthlySales: [
+        { label: 'mar 25', value: 0 },
+        { label: 'abr 25', value: 0 },
+        { label: 'may 25', value: 0 },
+        { label: 'jun 25', value: 0 },
+        { label: 'jul 25', value: 0 },
+        { label: 'ago 25', value: 0 },
+        { label: 'sep 25', value: 0 },
+        { label: 'oct 25', value: 0 },
+        { label: 'nov 25', value: 0 },
+        { label: 'dic 25', value: 0 },
         { label: 'ene 26', value: 40 },
         { label: 'feb 26', value: 60 },
       ],
@@ -122,6 +149,7 @@ describe('getDashboardChartData', () => {
         { label: 'Almacén Central', value: 20 },
         { label: 'Almacén Norte', value: 8 },
       ],
+      productSalesByProduct: [{ label: 'Fertilizante premium', value: 75 }],
       movementsByType: [
         { label: 'Entradas', value: 10 },
         { label: 'Salidas', value: 4 },

@@ -2,12 +2,16 @@
 import React, { useMemo, useState } from 'react';
 import { Eye, Plus, Printer, Search, X } from 'lucide-react';
 import { useSales } from '../hooks/useSales';
-import { ACTIVE_STATE } from '../../../shared/constants/domain';
+import { ACTIVE_STATE, PERSON_ROLE } from '../../../shared/constants/domain';
 import { formatCurrency, formatDateTime } from '../../../shared/utils/formatters';
 import { useAccessibleDialog } from '../../../shared/hooks/useAccessibleDialog';
 import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
 import { PaginationControls } from '../../../shared/components/PaginationControls';
-import { filterInputClass, primaryActionButtonClass } from '../../../shared/styles/controlClasses';
+import {
+  filterInputClass,
+  primaryActionButtonClass,
+  secondaryActionButtonClass,
+} from '../../../shared/styles/controlClasses';
 import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
 
 /** @typedef {import('../../../shared/types/api').EntityId} EntityId */
@@ -54,7 +58,7 @@ export const SalesPage = () => {
   const [notice, setNotice] = useState('');
   const saleDialogRef = useAccessibleDialog(Boolean(selectedSaleId), () => setSelectedSaleId(null));
 
-  const activePeople = useMemo(() => people.filter((person) => person.role === 'CLI' && person.state === ACTIVE_STATE), [people]);
+  const activePeople = useMemo(() => people.filter((person) => person.role === PERSON_ROLE.CLIENT && person.state === ACTIVE_STATE), [people]);
   const activeProducts = useMemo(() => products.filter((product) => product.state === ACTIVE_STATE), [products]);
   const activeWarehouses = useMemo(() => warehouses.filter((warehouse) => warehouse.state === ACTIVE_STATE), [warehouses]);
   const peopleById = useMemo(() => new Map(people.map((person) => [String(getId(person)), person])), [people]);
@@ -269,8 +273,8 @@ export const SalesPage = () => {
                 </div>
               </div>
               <div className="flex justify-end gap-2 border-t border-[#e8f0e9] pt-4">
-                <button type="button" onClick={() => setFormOpen(false)} className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100">Cancelar</button>
-                <button type="submit" disabled={saving || !activePeople.length || !activeWarehouses.length || !activeProducts.length} className="rounded-lg bg-[#609b2e] px-5 py-2 text-xs font-semibold text-white hover:bg-[#4d7c24] disabled:cursor-not-allowed disabled:opacity-50">{saving ? 'Guardando...' : 'Guardar Venta'}</button>
+                <button type="button" onClick={() => setFormOpen(false)} className={secondaryActionButtonClass}>Descartar cambios</button>
+                <button type="submit" disabled={saving || !activePeople.length || !activeWarehouses.length || !activeProducts.length} className={primaryActionButtonClass}>{saving ? 'Guardando...' : 'Guardar Venta'}</button>
               </div>
               {(!activePeople.length || !activeWarehouses.length || !activeProducts.length) && <p className="text-right text-[11px] text-amber-700">Se requiere al menos un cliente, almacén y producto activo para registrar la venta.</p>}
             </form>

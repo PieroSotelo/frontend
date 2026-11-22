@@ -10,11 +10,16 @@ describe('WarehouseModal', () => {
     const onSave = vi.fn()
     render(<WarehouseModal isOpen onClose={vi.fn()} onSave={onSave} warehouseToEdit={null} />)
 
-    expect(screen.getByLabelText('Nombre del almacén *').required).toBe(true)
-    expect(screen.getByLabelText('Dirección *').required).toBe(true)
-    expect(screen.getByLabelText('Código Ubigeo *').required).toBe(true)
+    const requiredFields = ['Nombre del almacén *', 'Dirección *', 'Código Ubigeo *']
+    requiredFields.forEach((label) => {
+      const field = screen.getByLabelText(label)
+      expect(field).toBeInstanceOf(HTMLInputElement)
+      expect(/** @type {HTMLInputElement} */ (field).required).toBe(true)
+    })
 
-    fireEvent.submit(screen.getByRole('dialog').querySelector('form'))
+    const form = screen.getByRole('dialog').querySelector('form')
+    if (!form) throw new Error('No se encontró el formulario del almacén')
+    fireEvent.submit(form)
 
     expect(screen.getByText('El nombre del almacén es obligatorio.')).toBeTruthy()
     expect(screen.getByText('La dirección del almacén es obligatoria.')).toBeTruthy()
@@ -29,7 +34,9 @@ describe('WarehouseModal', () => {
     fireEvent.change(screen.getByLabelText('Nombre del almacén *'), { target: { value: 'AB' } })
     fireEvent.change(screen.getByLabelText('Dirección *'), { target: { value: 'Av 1' } })
     fireEvent.change(screen.getByLabelText('Código Ubigeo *'), { target: { value: '12A' } })
-    fireEvent.submit(screen.getByRole('dialog').querySelector('form'))
+    const form = screen.getByRole('dialog').querySelector('form')
+    if (!form) throw new Error('No se encontró el formulario del almacén')
+    fireEvent.submit(form)
 
     expect(screen.getByText('El nombre debe tener al menos 3 caracteres.')).toBeTruthy()
     expect(screen.getByText('La dirección debe tener al menos 5 caracteres.')).toBeTruthy()

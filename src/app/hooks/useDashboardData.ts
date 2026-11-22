@@ -4,6 +4,8 @@ import {
   loadDashboardMovementAnalytics,
   loadDashboardPeople,
   loadDashboardProducts,
+  loadDashboardProductCatalog,
+  loadDashboardProductSales,
   loadDashboardSales,
   loadDashboardSalesAnalytics,
   loadDashboardStockAnalytics,
@@ -17,10 +19,12 @@ import type {
 } from '../dashboardAnalyticsService'
 import type {
   ProductAnalytics,
+  ProductSalesSummary,
 } from '../../features/products/services/productAnalyticsService'
 import type { PersonAnalytics } from '../../features/customers/services/personAnalyticsService'
 import type { SupplierAnalytics } from '../../features/suppliers/services/supplierAnalyticsService'
 import type {
+  Product,
   SaleOrder,
   Warehouse,
 } from '../../shared/types/api'
@@ -33,6 +37,8 @@ type DashboardResource<T> = {
 
 export type DashboardData = {
   products: DashboardResource<ProductAnalytics>
+  productCatalog: DashboardResource<Product[]>
+  productSales: DashboardResource<ProductSalesSummary[]>
   people: DashboardResource<PersonAnalytics>
   suppliers: DashboardResource<SupplierAnalytics>
   warehouses: DashboardResource<Warehouse[]>
@@ -46,6 +52,8 @@ const emptyResource = <T,>(): DashboardResource<T> => ({ data: null, error: null
 
 const emptyDashboardData = (): DashboardData => ({
   products: emptyResource(),
+  productCatalog: emptyResource(),
+  productSales: emptyResource(),
   people: emptyResource(),
   suppliers: emptyResource(),
   warehouses: emptyResource(),
@@ -65,6 +73,8 @@ export const useDashboardData = () => {
     setLoading(true)
     setDashboardData((current) => ({
       products: { ...current.products, loading: true },
+      productCatalog: { ...current.productCatalog, loading: true },
+      productSales: { ...current.productSales, loading: true },
       people: { ...current.people, loading: true },
       suppliers: { ...current.suppliers, loading: true },
       warehouses: { ...current.warehouses, loading: true },
@@ -103,6 +113,8 @@ export const useDashboardData = () => {
 
     const requests = [
       loadResource('products', 'indicadores analíticos de productos', 'No se pudieron cargar los indicadores de productos.', loadDashboardProducts),
+      loadResource('productCatalog', 'catálogo de productos', 'No se pudo cargar el catálogo de productos.', loadDashboardProductCatalog),
+      loadResource('productSales', 'ventas por producto', 'No se pudo cargar el resumen de ventas por producto.', loadDashboardProductSales),
       loadResource('people', 'indicadores analíticos de personas', 'No se pudieron cargar los indicadores de personas.', loadDashboardPeople),
       loadResource('suppliers', 'indicadores analíticos de proveedores', 'No se pudieron cargar los indicadores de proveedores.', loadDashboardSuppliers),
       loadResource('warehouses', 'almacenes', 'No se pudieron cargar los almacenes.', loadDashboardWarehouses),

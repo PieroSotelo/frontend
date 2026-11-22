@@ -4,6 +4,12 @@ import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
 import { useRequestGeneration } from '../../../shared/hooks/useRequestGeneration';
 import { getSupplierAnalytics } from '../services/supplierAnalyticsService';
 
+/**
+ * @typedef {import('../services/supplierAnalyticsService').SupplierAnalytics} SupplierAnalytics
+ * @typedef {import('../services/supplierAnalyticsService').SupplierRegionSummary | import('../services/supplierAnalyticsService').SupplierProvinceSummary} SupplierGroup
+ * @typedef {{contact_status: string, supplier_count: number, start: number, end: number, percentage: number, color: string}} CoverageSegment
+ */
+
 const colors = ['#245b31', '#4d8c46', '#82b977', '#b6d77c', '#668d32', '#9cbd56', '#a8a29e'];
 
 const coverageLabels = {
@@ -12,7 +18,10 @@ const coverageLabels = {
   solo_correo: 'Solo correo',
   sin_contacto: 'Sin contacto',
 };
+/** @type {Record<string, string>} */
+const coverageLabelMap = coverageLabels;
 
+/** @param {{label: string, value: string | number, detail: string, Icon: import('lucide-react').LucideIcon}} props */
 const Metric = ({ label, value, detail, Icon }) => (
   <article className="flex min-h-24 items-center justify-between rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
     <div>
@@ -26,6 +35,16 @@ const Metric = ({ label, value, detail, Icon }) => (
   </article>
 );
 
+/**
+ * @param {{
+ *   title: string,
+ *   description: string,
+ *   items: SupplierGroup[],
+ *   labelField: 'region' | 'province',
+ *   total: number,
+ *   limit?: number
+ * }} props
+ */
 const SupplierColumnChart = ({ title, description, items, labelField, total, limit = 8 }) => {
   const shownItems = items.slice(0, limit);
   const maxCount = Math.max(1, ...shownItems.map((item) => item.supplier_count));
@@ -78,7 +97,11 @@ const SupplierColumnChart = ({ title, description, items, labelField, total, lim
               const xCenter = plot.left + slotWidth * (index + 0.5);
               const barHeight = (item.supplier_count / axisMax) * plotHeight;
               const barY = plot.top + plotHeight - barHeight;
-              const label = item[labelField];
+              const label = labelField === 'region' && 'region' in item
+                ? item.region
+                : labelField === 'province' && 'province' in item
+                  ? item.province
+                  : '';
               const shortLabel = label.length > 13 ? `${label.slice(0, 12)}…` : label;
               return (
                 <g key={label}>
@@ -138,12 +161,13 @@ const SupplierColumnChart = ({ title, description, items, labelField, total, lim
   );
 };
 
+/** @param {{refreshKey?: number}} props */
 export const SupplierAnalyticsDashboard = ({ refreshKey = 0 }) => {
   const {
     nextRequestId,
     isCurrentRequest,
   } = useRequestGeneration();
-  const [analytics, setAnalytics] = useState(null);
+  const [analytics, setAnalytics] = useState(/** @type {SupplierAnalytics | null} */ (null));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -213,7 +237,9 @@ export const SupplierAnalyticsDashboard = ({ refreshKey = 0 }) => {
           ],
         };
       },
-      { accumulated: 0, segments: [] },
+      /** @type {{accumulated: number, segments: CoverageSegment[]}} */ (
+        { accumulated: 0, segments: [] }
+      ),
     );
     return result.segments;
   }, [analytics, contactCoverageTotal]);
@@ -366,7 +392,7 @@ export const SupplierAnalyticsDashboard = ({ refreshKey = 0 }) => {
                       <li key={item.contact_status} className="flex items-center gap-2">
                         <span className="h-3 w-3 shrink-0 rounded-sm" style={{ backgroundColor: item.color }} />
                         <span className="min-w-0 flex-1 font-medium text-gray-700">
-                          {coverageLabels[item.contact_status] || item.contact_status}
+                          {coverageLabelMap[item.contact_status] || item.contact_status}
                         </span>
                         <span className="whitespace-nowrap text-gray-600">
                           {item.supplier_count} · {item.percentage}%
@@ -405,7 +431,7 @@ export const SupplierAnalyticsDashboard = ({ refreshKey = 0 }) => {
                       </tr>
                     ))}
                     {!analytics.completeness.length && (
-                      <tr><td colSpan="3" className="px-4 py-6 text-center text-gray-400">Sin datos de completitud.</td></tr>
+                      <tr><td colSpan={3} className="px-4 py-6 text-center text-gray-400">Sin datos de completitud.</td></tr>
                     )}
                     {analytics.completeness.length > 0 && (
                       <tr className="bg-gray-50 font-semibold text-gray-800">

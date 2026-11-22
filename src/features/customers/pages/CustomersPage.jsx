@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Plus, Search } from 'lucide-react';
 import { exportPersonsExcel } from '../../../shared/api/clientApi';
+import { getApiErrorMessage as getSharedApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
 import { CustomerModal } from '../components/CustomerModal';
 import { PersonAnalyticsDashboard } from '../components/PersonAnalyticsDashboard';
 import { useCustomers } from '../hooks/useCustomers';
@@ -13,12 +14,12 @@ import {
   filterSelectClass,
   primaryActionButtonClass,
 } from '../../../shared/styles/controlClasses';
+/** @typedef {import('../../../shared/types/api').Person} Person */
+/** @typedef {import('../../../shared/types/api').PersonPayload} PersonPayload */
 
+/** @param {unknown} error */
 const getApiErrorMessage = (error) => {
-  const message = error?.response?.data?.message ?? error?.response?.data;
-  if (typeof message === 'string') return message;
-  if (message && typeof message === 'object') return 'No se pudo cambiar el estado de la persona.';
-  return 'Ocurrió un error al procesar la solicitud.';
+  return getSharedApiErrorMessage(error, 'No se pudo cambiar el estado de la persona.');
 };
 
 export const CustomersPage = () => {
@@ -36,11 +37,11 @@ export const CustomersPage = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('Todos');
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingPerson, setEditingPerson] = useState(null);
+  const [editingPerson, setEditingPerson] = useState(/** @type {Person | null} */ (null));
   const [exporting, setExporting] = useState(false);
   const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0);
   const [successMessage, setSuccessMessage] = useState('');
-  const downloadTimer = useRef(null);
+  const downloadTimer = useRef(/** @type {number | null} */ (null));
   const downloadUrl = useRef('');
 
   const filteredPersons = useMemo(() => {
@@ -81,6 +82,7 @@ export const CustomersPage = () => {
     setIsModalOpen(true);
   };
 
+  /** @param {Person} person */
   const openEdit = (person) => {
     setEditingPerson(person);
     setIsModalOpen(true);
@@ -91,12 +93,15 @@ export const CustomersPage = () => {
     setEditingPerson(null);
   };
 
+  /** @param {PersonPayload} payload */
   const handleSave = async (payload) => {
     setActionError('');
     setSuccessMessage('');
     try {
       if (editingPerson) {
-        await updatePerson(editingPerson.id || editingPerson._id, payload);
+        const id = editingPerson.id ?? editingPerson._id;
+        if (id === undefined) throw new Error('No se puede actualizar una persona sin identificador.');
+        await updatePerson(id, payload);
       } else {
         await createPerson(payload);
       }
@@ -114,6 +119,7 @@ export const CustomersPage = () => {
     }
   };
 
+  /** @param {Person} person */
   const handleStateChange = async (person) => {
     const isActive = person.state === ACTIVE_STATE;
     if (isActive && !window.confirm('¿Estás seguro de que deseas desactivar esta persona?')) return;
@@ -121,9 +127,13 @@ export const CustomersPage = () => {
     setActionError('');
     try {
       if (isActive) {
-        await deletePerson(person.id || person._id);
+        const id = person.id ?? person._id;
+        if (id === undefined) throw new Error('No se puede cambiar el estado de una persona sin identificador.');
+        await deletePerson(id);
       } else {
-        await restorePerson(person.id || person._id);
+        const id = person.id ?? person._id;
+        if (id === undefined) throw new Error('No se puede reactivar una persona sin identificador.');
+        await restorePerson(id);
       }
       await refetch();
       setAnalyticsRefreshKey((key) => key + 1);
@@ -256,10 +266,10 @@ export const CustomersPage = () => {
             </thead>
             <tbody className="divide-y divide-gray-100 text-xs">
               {loading ? (
-                <tr><td colSpan="8" className="py-8 text-center font-medium text-gray-400">Cargando personas...</td></tr>
+                <tr><td colSpan={8} className="py-8 text-center font-medium text-gray-400">Cargando personas...</td></tr>
               ) : filteredPersons.length === 0 ? (
                 <tr>
-                  <td colSpan="8" className="py-8 text-center font-medium text-gray-400">
+                  <td colSpan={8} className="py-8 text-center font-medium text-gray-400">
                     {searchTerm || statusFilter !== 'Todos'
                       ? (
                         <>

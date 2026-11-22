@@ -9,8 +9,14 @@ import {
   ArrowLeftRight, 
   Boxes
 } from 'lucide-react';
+import { appRoutes } from '../../app/routes';
+/** @typedef {import('../../app/routes').AppView} AppView */
 
+/**
+ * @param {{activeView: AppView | null, onNavigate: (view: AppView) => void}} props
+ */
 export const Sidebar = ({ activeView, onNavigate }) => {
+  /** @type {Array<{label: string, icon: import('lucide-react').LucideIcon, view: AppView}>} */
   const menuItems = [
     { label: 'Inicio', icon: Home, view: 'home' },
     { label: 'Productos', icon: Package, view: 'products' },
@@ -42,13 +48,17 @@ export const Sidebar = ({ activeView, onNavigate }) => {
             const Icon = item.icon;
             const isActive = activeView === item.view;
             return (
-              <button
+              <a
                 key={item.view}
-                type="button"
-                onClick={() => onNavigate(item.view)}
-                aria-label={item.label}
+                href={appRoutes[item.view]}
+                onClick={(event) => {
+                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  event.preventDefault();
+                  onNavigate(item.view);
+                }}
                 title={item.label}
                 aria-current={isActive ? 'page' : undefined}
+                aria-label={item.label}
                 className={`flex min-w-[4.5rem] flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-[10px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#86efac] md:min-w-0 md:flex-row md:gap-3 md:py-2.5 md:text-xs lg:justify-start lg:px-3 ${
                   isActive
                     ? 'bg-[#609b2e] text-white shadow'
@@ -57,7 +67,7 @@ export const Sidebar = ({ activeView, onNavigate }) => {
               >
                 <Icon size={18} />
                 <span className="whitespace-nowrap md:hidden lg:inline">{item.label}</span>
-              </button>
+              </a>
             );
           })}
         </nav>

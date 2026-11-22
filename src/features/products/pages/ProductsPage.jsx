@@ -5,7 +5,7 @@ import { useProducts } from '../hooks/useProducts';
 import { Search, Plus } from 'lucide-react';
 import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
 import { ACTIVE_STATE } from '../../../shared/constants/domain';
-import { formatCurrency, formatDate } from '../../../shared/utils/formatters';
+import { formatCurrency, formatDateUTC } from '../../../shared/utils/formatters';
 import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
 import { PaginationControls } from '../../../shared/components/PaginationControls';
 import {
@@ -15,6 +15,9 @@ import {
   primaryActionButtonClass,
 } from '../../../shared/styles/controlClasses';
 import { filterProducts } from '../utils/productFilters';
+/** @typedef {import('../../../shared/types/api').Product} Product */
+/** @typedef {import('../../../shared/types/api').ProductPayload} ProductPayload */
+/** @typedef {import('../utils/productFilters').ProductStatusFilter} ProductStatusFilter */
 
 export const ProductsPage = () => {
   const {
@@ -28,9 +31,9 @@ export const ProductsPage = () => {
     restoreProduct,
   } = useProducts();
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('Todos');
+  const [statusFilter, setStatusFilter] = useState(/** @type {ProductStatusFilter} */ ('Todos'));
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingProduct, setEditingProduct] = useState(null);
+  const [editingProduct, setEditingProduct] = useState(/** @type {Product | null} */ (null));
   const [actionError, setActionError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0);
@@ -50,17 +53,21 @@ export const ProductsPage = () => {
     setIsModalOpen(true);
   };
 
+  /** @param {Product} product */
   const handleOpenEdit = (product) => {
     setEditingProduct(product);
     setIsModalOpen(true);
   };
 
+  /** @param {ProductPayload} payload */
   const handleSaveProduct = async (payload) => {
     setActionError('');
     setSuccessMessage('');
     try {
       if (editingProduct) {
-        await updateProduct(editingProduct.id || editingProduct._id, payload);
+        const id = editingProduct.id ?? editingProduct._id;
+        if (id === undefined) throw new Error('No se puede actualizar un producto sin identificador.');
+        await updateProduct(id, payload);
       } else {
         await createProduct(payload);
       }
@@ -79,6 +86,7 @@ export const ProductsPage = () => {
     }
   };
 
+  /** @param {Product} product */
   const handleDeleteOrToggle = async (product) => {
     const isActive = product.state === ACTIVE_STATE;
     const productName = product.name || 'este producto';
@@ -88,9 +96,13 @@ export const ProductsPage = () => {
     setSuccessMessage('');
     try {
       if (isActive) {
-        await deleteProduct(product.id || product._id);
+        const id = product.id ?? product._id;
+        if (id === undefined) throw new Error('No se puede cambiar el estado de un producto sin identificador.');
+        await deleteProduct(id);
       } else {
-        await restoreProduct(product.id || product._id);
+        const id = product.id ?? product._id;
+        if (id === undefined) throw new Error('No se puede reactivar un producto sin identificador.');
+        await restoreProduct(id);
       }
       const refreshed = await refetch();
       setAnalyticsRefreshKey((key) => key + 1);
@@ -162,7 +174,7 @@ export const ProductsPage = () => {
             <select
               id="product-status-filter"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={(e) => setStatusFilter(/** @type {ProductStatusFilter} */ (e.target.value))}
               className={filterSelectClass}
             >
               <option value="Todos">Todos</option>
@@ -193,13 +205,13 @@ export const ProductsPage = () => {
             <tbody className="divide-y divide-gray-100 text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan="11" className="py-8 text-center text-gray-400 font-medium">
+                  <td colSpan={11} className="py-8 text-center text-gray-400 font-medium">
                     Cargando productos desde Kubernetes...
                   </td>
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan="11" className="py-8 text-center text-red-600 font-medium">
+                  <td colSpan={11} className="py-8 text-center text-red-600 font-medium">
                     {error}{' '}
                     <button onClick={refetch} className="font-bold underline">
                       Reintentar
@@ -208,7 +220,7 @@ export const ProductsPage = () => {
                 </tr>
               ) : filteredProducts.length === 0 ? (
                 <tr>
-                  <td colSpan="11" className="py-8 text-center text-gray-400 font-medium">
+                  <td colSpan={11} className="py-8 text-center text-gray-400 font-medium">
                     {searchTerm || statusFilter !== 'Todos'
                       ? (
                         <>
@@ -244,7 +256,7 @@ export const ProductsPage = () => {
                       </td>
                       <td className="py-3 px-3 font-bold text-gray-800">{item.quantity}</td>
                       <td className="py-3 px-3 font-semibold text-gray-600">
-                        {formatDate(item.expirationDate)}
+                        {formatDateUTC(item.expirationDate)}
                       </td>
                       <td className="py-3 px-3">
                         <span

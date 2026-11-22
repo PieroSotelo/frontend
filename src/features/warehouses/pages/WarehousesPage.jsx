@@ -12,6 +12,8 @@ import {
   filterSelectClass,
   primaryActionButtonClass,
 } from '../../../shared/styles/controlClasses';
+/** @typedef {import('../../../shared/types/api').Warehouse} Warehouse */
+/** @typedef {import('../../../shared/types/api').WarehousePayload} WarehousePayload */
 
 export const WarehousesPage = () => {
   const {
@@ -27,7 +29,7 @@ export const WarehousesPage = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('Todos');
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingWarehouse, setEditingWarehouse] = useState(null);
+  const [editingWarehouse, setEditingWarehouse] = useState(/** @type {Warehouse | null} */ (null));
   const [actionError, setActionError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
@@ -60,6 +62,7 @@ export const WarehousesPage = () => {
     setIsModalOpen(true);
   };
 
+  /** @param {Warehouse} warehouse */
   const handleOpenEdit = (warehouse) => {
     setEditingWarehouse(warehouse);
     setActionError('');
@@ -67,12 +70,15 @@ export const WarehousesPage = () => {
     setIsModalOpen(true);
   };
 
+  /** @param {WarehousePayload} payload */
   const handleSaveWarehouse = async (payload) => {
     setActionError('');
     setSuccessMessage('');
     try {
       if (editingWarehouse) {
-        await updateWarehouse(editingWarehouse.id || editingWarehouse._id, payload);
+        const id = editingWarehouse.id ?? editingWarehouse._id;
+        if (id === undefined) throw new Error('No se puede actualizar un almacén sin identificador.');
+        await updateWarehouse(id, payload);
       } else {
         await createWarehouse(payload);
       }
@@ -90,6 +96,7 @@ export const WarehousesPage = () => {
     }
   };
 
+  /** @param {Warehouse} warehouse */
   const handleDeleteOrToggle = async (warehouse) => {
     const isActive = warehouse.state === ACTIVE_STATE;
     const warehouseName = warehouse.name || 'este almacén';
@@ -98,7 +105,8 @@ export const WarehousesPage = () => {
     setActionError('');
     setSuccessMessage('');
     try {
-      const id = warehouse.id || warehouse._id;
+      const id = warehouse.id ?? warehouse._id;
+      if (id === undefined) throw new Error('No se puede cambiar el estado de un almacén sin identificador.');
       if (isActive) {
         await deleteWarehouse(id);
       } else {
@@ -190,17 +198,17 @@ export const WarehousesPage = () => {
             </thead>
             <tbody className="divide-y divide-gray-100 text-xs">
               {loading ? (
-                <tr><td colSpan="6" className="py-8 text-center font-medium text-gray-400">Cargando almacenes...</td></tr>
+                <tr><td colSpan={6} className="py-8 text-center font-medium text-gray-400">Cargando almacenes...</td></tr>
               ) : error ? (
                 <tr>
-                  <td colSpan="6" className="py-8 text-center font-medium text-red-600">
+                  <td colSpan={6} className="py-8 text-center font-medium text-red-600">
                     {error}{' '}
                     <button type="button" onClick={() => void refetch()} className="font-bold underline">Reintentar</button>
                   </td>
                 </tr>
               ) : filteredWarehouses.length === 0 ? (
                 <tr>
-                  <td colSpan="6" className="py-8 text-center font-medium text-gray-400">
+                  <td colSpan={6} className="py-8 text-center font-medium text-gray-400">
                     {searchTerm.trim() || statusFilter !== 'Todos'
                       ? (
                         <>

@@ -1,4 +1,5 @@
 import type { Category, Product, ProductPayload, Supplier } from '../../../shared/types/api'
+import { ACTIVE_STATE, INACTIVE_STATE } from '../../../shared/constants/domain'
 
 export type ProductFormState = {
   categoryId: string
@@ -106,7 +107,7 @@ export const buildProductPayload = (
     supplierId: resolveId(supplierId),
     unitPrice: Number(formData.unitPrice),
     quantity: stock,
-    state: stock === 0 ? 'I' : 'A',
+    state: stock === 0 ? INACTIVE_STATE : ACTIVE_STATE,
     expirationDate: formData.expirationDate.includes('T')
       ? formData.expirationDate
       : `${formData.expirationDate}T00:00:00`,

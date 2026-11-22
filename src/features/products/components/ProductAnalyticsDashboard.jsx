@@ -16,7 +16,16 @@ import {
   getProductAnalytics,
   getProductSalesSummary,
 } from '../services/productAnalyticsService';
-import { formatCurrency, formatMediumDateUTC, formatQuantity } from '../../../shared/utils/formatters';
+import { formatCurrency, formatDateUTC, formatQuantity } from '../../../shared/utils/formatters';
+
+/**
+ * @typedef {import('../services/productAnalyticsService').ProductAnalytics} ProductAnalytics
+ * @typedef {import('../services/productAnalyticsService').ProductSalesSummary} ProductSalesSummary
+ * @typedef {import('../services/productAnalyticsService').ExpiringProduct} ExpiringProduct
+ * @typedef {import('../services/productAnalyticsService').ProductExpirationSummary} ProductExpirationSummary
+ * @typedef {import('../../../shared/types/api').Product} Product
+ * @typedef {{date_from: string, date_to: string, status: string}} SalesFilterState
+ */
 
 const colors = ['#245b31', '#4d8c46', '#82b977', '#b6d77c', '#668d32', '#9cbd56', '#a8a29e'];
 
@@ -25,12 +34,17 @@ const expirationLabels = {
   vencido: 'Vencidos',
   sin_fecha: 'Sin fecha',
 };
+/** @type {Record<string, string>} */
+const expirationLabelMap = expirationLabels;
 
 const stateLabels = {
   A: 'Activos',
   I: 'Inactivos',
 };
+/** @type {Record<string, string>} */
+const stateLabelMap = stateLabels;
 
+/** @param {{label: string, value: string | number, detail: string, Icon: import('lucide-react').LucideIcon}} props */
 const Metric = ({ label, value, detail, Icon }) => (
   <article className="flex min-h-24 items-center justify-between rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
     <div>
@@ -44,12 +58,25 @@ const Metric = ({ label, value, detail, Icon }) => (
   </article>
 );
 
+/** @param {{children: import('react').ReactNode}} props */
 const EmptyState = ({ children }) => (
   <div className="flex min-h-24 items-center justify-center rounded-lg border border-dashed border-gray-200 px-4 text-center text-xs text-gray-400">
     {children}
   </div>
 );
 
+/**
+ * @template T
+ * @param {{
+ *   title: string,
+ *   subtitle: string,
+ *   items: T[],
+ *   labelFor: (item: T) => string,
+ *   valueFor: (item: T) => number,
+ *   formatter?: (value: number) => string,
+ *   detailFor?: (item: T) => string
+ * }} props
+ */
 const ProductColumnChart = ({
   title,
   subtitle,
@@ -134,19 +161,22 @@ const ProductColumnChart = ({
   );
 };
 
+/** @param {{items: ProductExpirationSummary[], total: number}} props */
 const ProductDonut = ({ items, total }) => {
   const segments = useMemo(
     () => items.reduce(
       (result, item, index) => {
         const start = result.accumulated;
-        const percentage = total ? (item.product_count / total) * 100 : 0;
-        const end = start + percentage;
+        const end = start + (total ? (item.product_count / total) * 100 : 0);
         return {
           accumulated: end,
           segments: [...result.segments, { ...item, start, end, color: colors[index % colors.length] }],
         };
       },
-      { accumulated: 0, segments: [] },
+      /** @type {{accumulated: number, segments: Array<ProductExpirationSummary & {start: number, end: number, color: string}>}} */ ({
+        accumulated: 0,
+        segments: [],
+      }),
     ).segments,
     [items, total],
   );
@@ -177,7 +207,7 @@ const ProductDonut = ({ items, total }) => {
             {segments.map((item) => (
               <li key={item.status} className="flex items-center gap-2">
                 <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: item.color }} />
-                <span className="font-medium text-gray-700">{expirationLabels[item.status] || item.status}</span>
+                <span className="font-medium text-gray-700">{expirationLabelMap[item.status] || item.status}</span>
                 <span className="text-gray-500">
                   {item.product_count} · {total ? Math.round((item.product_count / total) * 100) : 0}%
                 </span>
@@ -190,8 +220,10 @@ const ProductDonut = ({ items, total }) => {
   );
 };
 
+/** @param {Product} product */
 const getProductId = (product) => String(product?.id ?? product?._id ?? '');
 
+/** @param {{products?: Product[], refreshKey?: number}} props */
 export const ProductAnalyticsDashboard = ({ products = [], refreshKey = 0 }) => {
   const {
     nextRequestId: nextAnalyticsRequestId,
@@ -205,18 +237,18 @@ export const ProductAnalyticsDashboard = ({ products = [], refreshKey = 0 }) => 
     nextRequestId: nextSalesRequestId,
     isCurrentRequest: isCurrentSalesRequest,
   } = useRequestGeneration();
-  const [analytics, setAnalytics] = useState(null);
+  const [analytics, setAnalytics] = useState(/** @type {ProductAnalytics | null} */ (null));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [expiringProducts, setExpiringProducts] = useState([]);
+  const [expiringProducts, setExpiringProducts] = useState(/** @type {ExpiringProduct[]} */ ([]));
   const [expiringDays, setExpiringDays] = useState(30);
   const [expiringLoading, setExpiringLoading] = useState(true);
   const [expiringError, setExpiringError] = useState('');
-  const [sales, setSales] = useState([]);
+  const [sales, setSales] = useState(/** @type {ProductSalesSummary[]} */ ([]));
   const [salesLoading, setSalesLoading] = useState(true);
   const [salesError, setSalesError] = useState('');
-  const [salesFilters, setSalesFilters] = useState({ date_from: '', date_to: '', status: '' });
-  const [salesRequestFilters, setSalesRequestFilters] = useState({});
+  const [salesFilters, setSalesFilters] = useState(/** @type {SalesFilterState} */ ({ date_from: '', date_to: '', status: '' }));
+  const [salesRequestFilters, setSalesRequestFilters] = useState(/** @type {import('../services/productAnalyticsService').ProductSalesFilters} */ ({}));
   const [salesFilterError, setSalesFilterError] = useState('');
 
   const loadAnalytics = useCallback(async () => {
@@ -299,17 +331,20 @@ export const ProductAnalyticsDashboard = ({ products = [], refreshKey = 0 }) => 
     () => new Map(products.map((product) => [getProductId(product), product])),
     [products],
   );
+  /** @param {string} id */
   const productName = (id) => {
     const product = productById.get(id);
     return product?.name || `Producto ${id.slice(0, 8)}`;
   };
   const totalSales = sales.reduce((total, item) => total + item.sales_total, 0);
 
+  /** @param {import('react').ChangeEvent<HTMLInputElement>} event */
   const handleSalesFilterChange = (event) => {
     const { name, value } = event.target;
     setSalesFilters((current) => ({ ...current, [name]: value }));
   };
 
+  /** @param {import('react').FormEvent<HTMLFormElement>} event */
   const handleSalesSearch = (event) => {
     event.preventDefault();
     setSalesFilterError('');
@@ -330,7 +365,7 @@ export const ProductAnalyticsDashboard = ({ products = [], refreshKey = 0 }) => 
 
   const inventoryItems = (analytics?.inventory || []).map((item) => ({
     ...item,
-    label: stateLabels[item.state] || `Estado ${item.state}`,
+    label: stateLabelMap[item.state] || `Estado ${item.state}`,
   }));
   const priceRangeItems = (analytics?.priceRanges || []).map((item) => ({
     ...item,
@@ -486,7 +521,7 @@ export const ProductAnalyticsDashboard = ({ products = [], refreshKey = 0 }) => 
                       </tr>
                     ))}
                     {!analytics.suppliers.length && (
-                      <tr><td colSpan="4" className="px-3 py-7 text-center text-gray-400">Sin datos de proveedores.</td></tr>
+                      <tr><td colSpan={4} className="px-3 py-7 text-center text-gray-400">Sin datos de proveedores.</td></tr>
                     )}
                   </tbody>
                 </table>
@@ -535,7 +570,7 @@ export const ProductAnalyticsDashboard = ({ products = [], refreshKey = 0 }) => 
                             <p className="text-[10px] text-gray-500">{item.category_name}</p>
                           </td>
                           <td className="px-3 py-2.5 whitespace-nowrap text-gray-600">
-                            {formatMediumDateUTC(item.expiration_date)}
+                            {formatDateUTC(item.expiration_date)}
                           </td>
                           <td className="px-3 py-2.5 text-right font-semibold">{formatQuantity(item.quantity)}</td>
                         </tr>

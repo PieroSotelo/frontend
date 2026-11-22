@@ -1,4 +1,4 @@
-import { ACTIVE_STATE, INACTIVE_STATE } from '../shared/constants/domain'
+import { ACTIVE_STATE, INACTIVE_STATE, PERSON_ROLE } from '../shared/constants/domain'
 import type { DashboardData } from './hooks/useDashboardData'
 
 export interface DashboardChartPoint {
@@ -7,9 +7,10 @@ export interface DashboardChartPoint {
 }
 
 const roleLabels: Record<string, string> = {
-  ADM: 'Administradores',
-  CLI: 'Clientes',
-  EMP: 'Empleados',
+  [PERSON_ROLE.ADMIN]: 'Administradores',
+  [PERSON_ROLE.CLIENT]: 'Clientes',
+  [PERSON_ROLE.SELLER]: 'Vendedores',
+  [PERSON_ROLE.WAREHOUSE]: 'Almaceneros',
 }
 
 const paymentMethodLabels: Record<string, string> = {
@@ -28,6 +29,11 @@ const formatMonthLabel = (period: string) => {
   const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(period)
   if (!match) return period
   return `${monthLabels[Number(match[2]) - 1]} ${match[1].slice(-2)}`
+}
+
+const periodToMonthIndex = (period: string) => {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(period)
+  return match ? Number(match[1]) * 12 + Number(match[2]) - 1 : null
 }
 
 export const getDashboardChartData = (data: DashboardData) => {
@@ -78,9 +84,28 @@ export const getDashboardChartData = (data: DashboardData) => {
     .filter(([label, value]) => value > 0 || label !== 'Otros estados')
     .map(([label, value]) => ({ label, value }))
 
-  const monthlySales = [...(data.salesAnalytics.data?.monthly ?? [])]
-    .sort((left, right) => left.period.localeCompare(right.period))
-    .map(({ period, sales_total: value }) => ({ label: formatMonthLabel(period), value }))
+  const monthlyData = data.salesAnalytics.data?.monthly ?? []
+  const monthlySalesByPeriod = new Map(
+    monthlyData.map(({ period, sales_total }) => [period, sales_total]),
+  )
+  const latestMonth = monthlyData.reduce<number | null>((latest, item) => {
+    const index = periodToMonthIndex(item.period)
+    return index === null ? latest : Math.max(latest ?? index, index)
+  }, null)
+  const monthlySales = latestMonth === null
+    ? [...monthlyData]
+      .sort((left, right) => left.period.localeCompare(right.period))
+      .map(({ period, sales_total: value }) => ({ label: formatMonthLabel(period), value }))
+    : Array.from({ length: 12 }, (_, index) => {
+      const monthIndex = latestMonth - 11 + index
+      const year = Math.floor(monthIndex / 12)
+      const month = monthIndex % 12 + 1
+      const period = `${year}-${String(month).padStart(2, '0')}`
+      return {
+        label: formatMonthLabel(period),
+        value: monthlySalesByPeriod.get(period) ?? 0,
+      }
+    })
 
   const paymentMethods = (data.salesAnalytics.data?.paymentMethods ?? [])
     .map(({ payment_method: method, order_count: value }) => ({
@@ -103,6 +128,20 @@ export const getDashboardChartData = (data: DashboardData) => {
     .sort((left, right) => right.value - left.value || left.label.localeCompare(right.label))
     .slice(0, 8)
 
+  const productNames = new Map(
+    (data.productCatalog.data ?? []).map((product) => [
+      String(product.id ?? product._id ?? ''),
+      product.name || `Producto ${String(product.id ?? product._id ?? '').slice(0, 8)}`,
+    ]),
+  )
+  const productSalesByProduct = [...(data.productSales.data ?? [])]
+    .sort((left, right) => right.sales_total - left.sales_total)
+    .slice(0, 6)
+    .map((item) => ({
+      label: productNames.get(item.product_id) ?? `Producto ${item.product_id.slice(0, 8)}`,
+      value: item.sales_total,
+    }))
+
   const movementsByType = (data.movementAnalytics.data ?? [])
     .map(({ movement_type: type, total_quantity: value }) => ({
       label: type === 'E' || type === 'IN'
@@ -123,6 +162,7 @@ export const getDashboardChartData = (data: DashboardData) => {
     monthlySales,
     paymentMethods,
     stockByWarehouse,
+    productSalesByProduct,
     movementsByType,
   }
 }

@@ -13,6 +13,8 @@ import {
   filterSelectClass,
   primaryActionButtonClass,
 } from '../../../shared/styles/controlClasses';
+/** @typedef {import('../../../shared/types/api').Supplier} Supplier */
+/** @typedef {import('../../../shared/types/api').SupplierPayload} SupplierPayload */
 
 export const SuppliersPage = () => {
   const {
@@ -28,7 +30,7 @@ export const SuppliersPage = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('Todos');
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingSupplier, setEditingSupplier] = useState(null);
+  const [editingSupplier, setEditingSupplier] = useState(/** @type {Supplier | null} */ (null));
   const [actionError, setActionError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0);
@@ -62,17 +64,21 @@ export const SuppliersPage = () => {
     setIsModalOpen(true);
   };
 
+  /** @param {Supplier} supplier */
   const handleOpenEdit = (supplier) => {
     setEditingSupplier(supplier);
     setIsModalOpen(true);
   };
 
+  /** @param {SupplierPayload} payload */
   const handleSaveSupplier = async (payload) => {
     setActionError('');
     setSuccessMessage('');
     try {
       if (editingSupplier) {
-        await updateSupplier(editingSupplier.id || editingSupplier._id, payload);
+        const id = editingSupplier.id ?? editingSupplier._id;
+        if (id === undefined) throw new Error('No se puede actualizar un proveedor sin identificador.');
+        await updateSupplier(id, payload);
       } else {
         await createSupplier(payload);
       }
@@ -91,6 +97,7 @@ export const SuppliersPage = () => {
     }
   };
 
+  /** @param {Supplier} supplier */
   const handleDeleteOrToggle = async (supplier) => {
     const isActive = supplier.state === ACTIVE_STATE;
     const supplierName = supplier.commercialName || 'este proveedor';
@@ -100,9 +107,13 @@ export const SuppliersPage = () => {
     setSuccessMessage('');
     try {
       if (isActive) {
-        await deleteSupplier(supplier.id || supplier._id);
+        const id = supplier.id ?? supplier._id;
+        if (id === undefined) throw new Error('No se puede cambiar el estado de un proveedor sin identificador.');
+        await deleteSupplier(id);
       } else {
-        await restoreSupplier(supplier.id || supplier._id);
+        const id = supplier.id ?? supplier._id;
+        if (id === undefined) throw new Error('No se puede reactivar un proveedor sin identificador.');
+        await restoreSupplier(id);
       }
       const refreshed = await refetch();
       setAnalyticsRefreshKey((key) => key + 1);
@@ -201,13 +212,13 @@ export const SuppliersPage = () => {
             <tbody className="divide-y divide-gray-100 text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan="8" className="py-8 text-center text-gray-400 font-medium">
+                  <td colSpan={8} className="py-8 text-center text-gray-400 font-medium">
                     Cargando proveedores...
                   </td>
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan="8" className="py-8 text-center text-red-600 font-medium">
+                  <td colSpan={8} className="py-8 text-center text-red-600 font-medium">
                     {error}{' '}
                     <button onClick={refetch} className="font-bold underline">
                       Reintentar
@@ -216,7 +227,7 @@ export const SuppliersPage = () => {
                 </tr>
               ) : filteredSuppliers.length === 0 ? (
                 <tr>
-                  <td colSpan="8" className="py-8 text-center text-gray-400 font-medium">
+                  <td colSpan={8} className="py-8 text-center text-gray-400 font-medium">
                     {searchTerm || statusFilter !== 'Todos'
                       ? (
                         <>

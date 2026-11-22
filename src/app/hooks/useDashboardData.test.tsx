@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getSaleOrders, getWarehouses } from '../../shared/api/clientApi'
+import { getProducts, getSaleOrders, getWarehouses } from '../../shared/api/clientApi'
 import { getPersonAnalytics } from '../../features/customers/services/personAnalyticsService'
-import { getProductAnalytics } from '../../features/products/services/productAnalyticsService'
+import {
+  getProductAnalytics,
+  getProductSalesSummary,
+} from '../../features/products/services/productAnalyticsService'
 import { getSupplierAnalytics } from '../../features/suppliers/services/supplierAnalyticsService'
 import { useDashboardData } from './useDashboardData'
 import {
@@ -13,6 +16,7 @@ import {
 } from '../dashboardAnalyticsService'
 
 vi.mock('../../shared/api/clientApi', () => ({
+  getProducts: vi.fn(),
   getSaleOrders: vi.fn(),
   getWarehouses: vi.fn(),
 }))
@@ -26,6 +30,7 @@ vi.mock('../../features/customers/services/personAnalyticsService', () => ({
 }))
 vi.mock('../../features/products/services/productAnalyticsService', () => ({
   getProductAnalytics: vi.fn(),
+  getProductSalesSummary: vi.fn(),
 }))
 vi.mock('../../features/suppliers/services/supplierAnalyticsService', () => ({
   getSupplierAnalytics: vi.fn(),
@@ -48,6 +53,7 @@ describe('useDashboardData', () => {
     const productsRequest = deferred<Awaited<ReturnType<typeof getProductAnalytics>>>()
     const peopleRequest = deferred<Awaited<ReturnType<typeof getPersonAnalytics>>>()
     vi.mocked(getProductAnalytics).mockReturnValue(productsRequest.promise)
+    vi.mocked(getProductSalesSummary).mockResolvedValue([])
     vi.mocked(getPersonAnalytics).mockReturnValue(peopleRequest.promise)
     vi.mocked(getSupplierAnalytics).mockResolvedValue({
       regions: [],
@@ -57,6 +63,7 @@ describe('useDashboardData', () => {
       completeness: [],
     })
     vi.mocked(getWarehouses).mockResolvedValue([])
+    vi.mocked(getProducts).mockResolvedValue([])
     vi.mocked(getSaleOrders).mockResolvedValue([])
     vi.mocked(getMovementAnalytics).mockResolvedValue([])
     vi.mocked(getSalesAnalytics).mockResolvedValue({ monthly: [], paymentMethods: [] })
@@ -93,6 +100,7 @@ describe('useDashboardData', () => {
 
   it('shows an error for a failed resource without discarding other results', async () => {
     vi.mocked(getProductAnalytics).mockRejectedValue(new Error('products offline'))
+    vi.mocked(getProductSalesSummary).mockResolvedValue([])
     vi.mocked(getPersonAnalytics).mockResolvedValue({
       roles: [{ role: 'CLI', person_count: 1 }],
       locations: [],
@@ -108,6 +116,7 @@ describe('useDashboardData', () => {
       completeness: [],
     })
     vi.mocked(getWarehouses).mockResolvedValue([])
+    vi.mocked(getProducts).mockResolvedValue([])
     vi.mocked(getSaleOrders).mockResolvedValue([])
     vi.mocked(getMovementAnalytics).mockResolvedValue([])
     vi.mocked(getSalesAnalytics).mockResolvedValue({ monthly: [], paymentMethods: [] })

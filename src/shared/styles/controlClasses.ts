@@ -10,6 +10,9 @@ export const filterSelectClass =
 export const primaryActionButtonClass =
   'inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#609b2e] px-4 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#4d7c24] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#609b2e]/40 disabled:cursor-not-allowed disabled:opacity-60'
 
+export const secondaryActionButtonClass =
+  'inline-flex items-center justify-center rounded-lg border border-gray-200 bg-gray-50 px-4 py-2 text-xs font-semibold text-gray-600 transition-colors hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#609b2e]/40 disabled:cursor-not-allowed disabled:opacity-60'
+
 export const iconActionButtonClass =
   'rounded p-1 text-gray-500 outline-none transition hover:bg-[#e8f5e9] hover:text-[#2e7d32] focus-visible:ring-2 focus-visible:ring-[#609b2e]/40'
 

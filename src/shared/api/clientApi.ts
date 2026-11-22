@@ -33,6 +33,7 @@ import {
   parseWarehouses,
 } from './responseParsers'
 import { encodePathSegment } from './pathSegments'
+import { PERSON_ROLE } from '../constants/domain'
 
 // Endpoints de Productos
 export const getProducts = async (): Promise<Product[]> => {
@@ -175,7 +176,7 @@ const toPersonApiPayload = (personData: PersonPayload): Omit<Person, 'id' | '_id
   documentNumber: personData.document_number ?? personData.documentNumber ?? '',
   phone: personData.phone ?? '',
   email: personData.email ?? '',
-  role: personData.role ?? 'CLI',
+  role: personData.role ?? PERSON_ROLE.CLIENT,
   street: personData.street ?? '',
   state: personData.state ?? 'A',
   ...(personData.password ? { password: personData.password } : {}),

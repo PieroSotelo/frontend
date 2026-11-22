@@ -2,18 +2,19 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CalendarDays, MapPinned, RefreshCw, ShieldCheck, TrendingUp, Users } from 'lucide-react';
 import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
 import { useRequestGeneration } from '../../../shared/hooks/useRequestGeneration';
+import { PERSON_ROLE, PERSON_ROLE_LABELS } from '../../../shared/constants/domain';
 import {
   getPersonAnalytics,
   getPersonRegistrationTrend,
   getRoleLocationAnalytics,
 } from '../services/personAnalyticsService';
 
-const roleLabels = {
-  ADM: 'Administración',
-  CLI: 'Cliente',
-  VEN: 'Vendedor',
-  ALM: 'Almacenero',
-};
+/**
+ * @typedef {import('../services/personAnalyticsService').PersonAnalytics} PersonAnalytics
+ * @typedef {import('../services/personAnalyticsService').PersonRegistrationTrend} PersonRegistrationTrend
+ * @typedef {import('../services/personAnalyticsService').PersonRoleLocationSummary} PersonRoleLocationSummary
+ * @typedef {import('../services/personAnalyticsService').RoleLocationFilters} RoleLocationFilters
+ */
 
 const contactLabels = {
   telefono_y_correo: 'Teléfono y correo',
@@ -21,24 +22,31 @@ const contactLabels = {
   solo_correo: 'Solo correo',
   sin_contacto: 'Sin contacto',
 };
+/** @type {Record<string, string>} */
+const contactLabelMap = contactLabels;
 
 const documentLabels = {
   con_documento: 'Con documento',
   sin_documento: 'Sin documento',
 };
+/** @type {Record<string, string>} */
+const documentLabelMap = documentLabels;
 
 const chartColors = ['#1f4d18', '#4d8c46', '#82b977', '#b6d77c', '#668d32', '#9cbd56'];
 const registrationChart = { width: 900, height: 270, left: 48, right: 20, top: 20, bottom: 42 };
 const monthFormatter = new Intl.DateTimeFormat('es-PE', { month: 'short', timeZone: 'UTC' });
 
-const getRoleLabel = (role) => roleLabels[role] || role;
+/** @param {string} role */
+const getRoleLabel = (role) => PERSON_ROLE_LABELS[role] || role;
 
+/** @param {{children: import('react').ReactNode}} props */
 const EmptyChart = ({ children }) => (
   <div className="flex min-h-36 items-center justify-center rounded-lg border border-dashed border-gray-200 text-center text-xs text-gray-400">
     {children}
   </div>
 );
 
+/** @param {{title: string, value: string | number, detail: string, Icon: import('lucide-react').LucideIcon}} props */
 const MetricCard = ({ title, value, detail, Icon }) => (
   <article className="flex min-h-24 items-center justify-between rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
     <div>
@@ -52,6 +60,7 @@ const MetricCard = ({ title, value, detail, Icon }) => (
   </article>
 );
 
+/** @param {{value: number, total: number, color: string, label: string}} props */
 const CoverageRing = ({ value, total, color, label }) => {
   const percentage = total ? Math.round((value / total) * 100) : 0;
 
@@ -75,6 +84,7 @@ const CoverageRing = ({ value, total, color, label }) => {
   );
 };
 
+/** @param {{refreshKey?: number}} props */
 export const PersonAnalyticsDashboard = ({ refreshKey = 0 }) => {
   const {
     nextRequestId: nextAnalyticsRequestId,
@@ -89,14 +99,14 @@ export const PersonAnalyticsDashboard = ({ refreshKey = 0 }) => {
     isCurrentRequest: isCurrentLocationRequest,
     invalidateRequests: invalidateLocationRequests,
   } = useRequestGeneration();
-  const [analytics, setAnalytics] = useState(null);
+  const [analytics, setAnalytics] = useState(/** @type {PersonAnalytics | null} */ (null));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [registrationTrend, setRegistrationTrend] = useState(null);
+  const [registrationTrend, setRegistrationTrend] = useState(/** @type {PersonRegistrationTrend | null} */ (null));
   const [registrationLoading, setRegistrationLoading] = useState(true);
   const [registrationError, setRegistrationError] = useState('');
   const [registrationMonths, setRegistrationMonths] = useState(12);
-  const [locationFilters, setLocationFilters] = useState({ role: '', region: '' });
+  const [locationFilters, setLocationFilters] = useState(/** @type {RoleLocationFilters} */ ({ role: '', region: '' }));
   const [locationLoading, setLocationLoading] = useState(false);
   const [locationError, setLocationError] = useState('');
 
@@ -150,7 +160,7 @@ export const PersonAnalyticsDashboard = ({ refreshKey = 0 }) => {
     [analytics],
   );
   const adminCount = useMemo(
-    () => analytics?.roles.find((item) => item.role === 'ADM')?.person_count || 0,
+    () => analytics?.roles.find((item) => item.role === PERSON_ROLE.ADMIN)?.person_count || 0,
     [analytics],
   );
   const topLocations = analytics?.locations || [];
@@ -199,10 +209,12 @@ export const PersonAnalyticsDashboard = ({ refreshKey = 0 }) => {
   const registrationAverage = registrationMonthsData.length
     ? registrationTotal / registrationMonthsData.length
     : 0;
-  const registrationPeak = registrationMonthsData.reduce(
-    (peak, item) => item.person_count > (peak?.person_count ?? -1) ? item : peak,
-    null,
-  );
+  const registrationPeak = registrationMonthsData.length
+    ? registrationMonthsData.reduce(
+      (peak, item) => item.person_count > peak.person_count ? item : peak,
+      registrationMonthsData[0],
+    )
+    : null;
   const registrationMaxCount = Math.max(0, ...registrationMonthsData.map((item) => item.person_count));
   const registrationAxisStep = Math.max(1, Math.ceil(registrationMaxCount / 4));
   const registrationAxisMax = registrationAxisStep * 4;
@@ -224,17 +236,25 @@ export const PersonAnalyticsDashboard = ({ refreshKey = 0 }) => {
       movingAverage,
     };
   });
-  const movingAveragePoints = registrationPoints.filter((item) => item.averageY !== null);
+  const movingAveragePoints = registrationPoints
+    .filter((item) => item.averageY !== null && item.movingAverage !== null)
+    .map((item) => ({
+      ...item,
+      averageY: item.averageY ?? 0,
+      movingAverage: item.movingAverage ?? 0,
+    }));
   const registrationBarWidth = Math.min(34, registrationPlotWidth / Math.max(1, registrationPoints.length) * 0.56);
   const registrationLabelInterval = registrationPoints.length > 36
     ? 6
     : registrationPoints.length > 18 ? 3 : 1;
 
+  /** @param {{year: number, month: number}} period */
   const formatRegistrationMonth = ({ year, month }) => {
     const abbreviation = monthFormatter.format(new Date(Date.UTC(year, month - 1, 1)));
     return `${abbreviation.replace('.', '')} ${String(year).slice(-2)}`;
   };
 
+  /** @param {import('react').FormEvent<HTMLFormElement>} event */
   const handleRoleLocationSearch = async (event) => {
     event.preventDefault();
     const requestId = nextLocationRequestId();
@@ -256,6 +276,7 @@ export const PersonAnalyticsDashboard = ({ refreshKey = 0 }) => {
     }
   };
 
+  /** @param {import('react').ChangeEvent<HTMLInputElement | HTMLSelectElement>} event */
   const handleLocationFilterChange = (event) => {
     const { name, value } = event.target;
     setLocationFilters((current) => ({ ...current, [name]: value }));
@@ -417,11 +438,11 @@ export const PersonAnalyticsDashboard = ({ refreshKey = 0 }) => {
               <EmptyChart>No hay meses disponibles en el período seleccionado.</EmptyChart>
             )}
 
-            {registrationTrend.excluded_without_created_date > 0 && (
+            {(registrationTrend?.excluded_without_created_date ?? 0) > 0 && (
               <div className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-900">
                 <AlertTriangle size={15} className="mt-0.5 shrink-0" />
                 <p>
-                  El histórico puede estar incompleto: {registrationTrend.excluded_without_created_date} registros no tienen una fecha de creación válida y no se pudieron asignar a un mes.
+                  El histórico puede estar incompleto: {registrationTrend?.excluded_without_created_date ?? 0} registros no tienen una fecha de creación válida y no se pudieron asignar a un mes.
                 </p>
               </div>
             )}
@@ -435,7 +456,7 @@ export const PersonAnalyticsDashboard = ({ refreshKey = 0 }) => {
         )}
       </article>
 
-      {!loading && !error && (
+      {!loading && !error && analytics && (
         <>
           <div className="grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.35fr)]">
             <article className="rounded-xl border border-gray-100 bg-[#fbfbfb] p-4 shadow-[0_1px_2px_#00000012]">
@@ -509,10 +530,10 @@ export const PersonAnalyticsDashboard = ({ refreshKey = 0 }) => {
                     className="rounded-md border border-gray-200 bg-white px-2 py-1.5 text-[11px] focus:border-[#609b2e] focus:outline-none"
                   >
                     <option value="">Todos los roles</option>
-                    <option value="ADM">Administración</option>
-                    <option value="VEN">Vendedor</option>
-                    <option value="ALM">Almacenero</option>
-                    <option value="CLI">Cliente</option>
+                    <option value={PERSON_ROLE.ADMIN}>{PERSON_ROLE_LABELS[PERSON_ROLE.ADMIN]}</option>
+                    <option value={PERSON_ROLE.SELLER}>{PERSON_ROLE_LABELS[PERSON_ROLE.SELLER]}</option>
+                    <option value={PERSON_ROLE.WAREHOUSE}>{PERSON_ROLE_LABELS[PERSON_ROLE.WAREHOUSE]}</option>
+                    <option value={PERSON_ROLE.CLIENT}>{PERSON_ROLE_LABELS[PERSON_ROLE.CLIENT]}</option>
                   </select>
                   <input
                     name="region"
@@ -574,7 +595,7 @@ export const PersonAnalyticsDashboard = ({ refreshKey = 0 }) => {
                         <td className="px-3 py-2.5 text-right text-gray-600">{item.person_count} encontradas</td>
                       </tr>
                     ))}
-                    {!roleLocations.length && <tr><td colSpan="2" className="px-3 py-6 text-center text-gray-400">Sin datos.</td></tr>}
+                    {!roleLocations.length && <tr><td colSpan={2} className="px-3 py-6 text-center text-gray-400">Sin datos.</td></tr>}
                   </tbody>
                 </table>
               </div>
@@ -592,7 +613,7 @@ export const PersonAnalyticsDashboard = ({ refreshKey = 0 }) => {
                 <div className="min-w-0 flex-1 space-y-3">
                   {analytics.contacts.map((item, index) => (
                     <div key={item.contact_status} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-xs">
-                      <span className="truncate font-medium text-gray-700">{contactLabels[item.contact_status] || item.contact_status}</span>
+                      <span className="truncate font-medium text-gray-700">{contactLabelMap[item.contact_status] || item.contact_status}</span>
                       <span className="text-right font-semibold text-gray-800">
                         {item.person_count} <span className="font-normal text-gray-500">({contactTotal ? Math.round((item.person_count / contactTotal) * 100) : 0}%)</span>
                       </span>
@@ -617,7 +638,7 @@ export const PersonAnalyticsDashboard = ({ refreshKey = 0 }) => {
                 <div className="min-w-0 flex-1 space-y-3">
                   {analytics.documents.map((item, index) => (
                     <div key={item.document_status} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-xs">
-                      <span className="font-medium text-gray-700">{documentLabels[item.document_status] || item.document_status}</span>
+                      <span className="font-medium text-gray-700">{documentLabelMap[item.document_status] || item.document_status}</span>
                       <span className="text-right font-semibold text-gray-800">
                         {item.person_count} <span className="font-normal text-gray-500">({documentTotal ? Math.round((item.person_count / documentTotal) * 100) : 0}%)</span>
                       </span>

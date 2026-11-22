@@ -11,10 +11,16 @@ import {
 import { formatCurrency, formatDateTime, formatQuantity } from '../shared/utils/formatters';
 import { useDashboardData } from './hooks/useDashboardData';
 import { summarizeDashboard } from './dashboardMetrics';
+import { getDashboardChartData } from './dashboardChartData';
 import { DashboardCharts } from './DashboardCharts';
 
+/** @typedef {import('./hooks/useDashboardData').DashboardData} DashboardData */
+
+/** @type {Record<keyof DashboardData, string>} */
 const moduleLabels = {
   products: 'Productos',
+  productCatalog: 'Catálogo de productos',
+  productSales: 'Ventas por producto',
   people: 'Personas',
   suppliers: 'Proveedores',
   warehouses: 'Almacenes',
@@ -24,10 +30,36 @@ const moduleLabels = {
   movementAnalytics: 'Indicadores de movimientos',
 };
 
-const DashboardMetric = ({ title, value, detail, Icon, tone = 'green' }) => {
+/**
+ * @param {{
+ *   title: string,
+ *   value: string | number,
+ *   detail: string,
+ *   Icon: import('lucide-react').LucideIcon,
+ *   tone?: string,
+ *   chartValues?: number[] | null,
+ *   chartType?: 'bars' | 'line'
+ * }} props
+ */
+const DashboardMetric = ({
+  title,
+  value,
+  detail,
+  Icon,
+  tone = 'green',
+  chartValues = null,
+  chartType = 'bars',
+}) => {
   const toneClasses = tone === 'amber'
     ? 'bg-amber-50 text-amber-800'
     : 'bg-[#edf6e9] text-[#3f7d36]';
+  const chartMax = chartValues ? Math.max(1, ...chartValues) : 1;
+  const hasChart = chartValues?.some((item) => item > 0) ?? false;
+  const sparklinePoints = chartValues?.slice(-12).map((item, index, values) => {
+    const x = values.length === 1 ? 50 : 2 + (index / (values.length - 1)) * 96;
+    const y = 38 - (item / chartMax) * 34;
+    return `${x},${y}`;
+  }).join(' ') ?? '';
 
   return (
     <article className="flex min-h-28 items-center justify-between gap-3 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
@@ -36,19 +68,64 @@ const DashboardMetric = ({ title, value, detail, Icon, tone = 'green' }) => {
         <p className="mt-2 text-2xl font-extrabold leading-none text-gray-900">{value}</p>
         <p className="mt-2 text-[10px] text-gray-600">{detail}</p>
       </div>
-      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${toneClasses}`}>
-        <Icon size={21} aria-hidden="true" />
-      </span>
+      {hasChart ? (
+        chartType === 'line' ? (
+          <svg viewBox="0 0 100 42" className="h-12 w-20 shrink-0 overflow-visible" aria-hidden="true">
+            <polyline
+              points={sparklinePoints}
+              fill="none"
+              stroke="#4d8c46"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            {sparklinePoints.split(' ').map((point, index) => {
+              const [cx, cy] = point.split(',')
+              return <circle key={index} cx={cx} cy={cy} r="2" fill="#245b31" />
+            })}
+          </svg>
+        ) : (
+          <div className="flex h-12 w-20 shrink-0 items-end justify-end gap-1" aria-hidden="true">
+            {(chartValues ?? []).slice(-8).map((item, index) => (
+              <span
+                key={index}
+                className="w-1.5 rounded-full bg-[#609b2e]"
+                style={{ height: `${Math.max(18, (item / chartMax) * 100)}%`, opacity: 0.45 + index * 0.07 }}
+              />
+            ))}
+          </div>
+        )
+      ) : (
+        <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${toneClasses}`}>
+          <Icon size={21} aria-hidden="true" />
+        </span>
+      )}
     </article>
   );
 };
 
+/** @returns {import('react').ReactElement} */
 export const HomePage = () => {
   const { dashboardData, loading, refresh } = useDashboardData();
   const metrics = summarizeDashboard(dashboardData);
-  const errors = Object.entries(dashboardData)
-    .filter(([, resource]) => resource.error)
-    .map(([key, resource]) => ({ label: moduleLabels[key], error: resource.error }));
+  const chartData = getDashboardChartData(dashboardData);
+  /** @type {Array<keyof DashboardData>} */
+  const resourceKeys = [
+    'products',
+    'productCatalog',
+    'productSales',
+    'people',
+    'suppliers',
+    'warehouses',
+    'sales',
+    'salesAnalytics',
+    'stockAnalytics',
+    'movementAnalytics',
+  ]
+  const errors = resourceKeys.flatMap((key) => {
+    const error = dashboardData[key].error
+    return error ? [{ label: moduleLabels[key], error }] : []
+  });
   const recentSales = useMemo(
     () => [...(dashboardData.sales.data ?? [])]
       .sort((left, right) => {
@@ -60,12 +137,14 @@ export const HomePage = () => {
     [dashboardData.sales.data],
   );
 
+  /** @param {keyof DashboardData} resource @param {string | number} value */
   const metricValue = (resource, value) =>
     dashboardData[resource].loading && dashboardData[resource].data === null && !dashboardData[resource].error
       ? '…'
       : dashboardData[resource].error
         ? '—'
         : value;
+  /** @param {keyof DashboardData} resource @param {string} detail */
   const metricDetail = (resource, detail) =>
     dashboardData[resource].error
       ? 'No disponible'
@@ -142,12 +221,15 @@ export const HomePage = () => {
           value={metricValue('salesAnalytics', formatQuantity(metrics.saleCount))}
           detail={metricDetail('salesAnalytics', `${formatCurrency(metrics.salesTotal)} acumulados`)}
           Icon={ShoppingCart}
+          chartValues={chartData.monthlySales.map((month) => month.value)}
+          chartType="line"
         />
         <DashboardMetric
           title="Stock disponible"
           value={metricValue('stockAnalytics', stockCount)}
           detail={metricDetail('stockAnalytics', `${metrics.inventoryProducts} registros producto-almacén`)}
           Icon={Boxes}
+          chartValues={chartData.stockByWarehouse.map((warehouse) => warehouse.value)}
         />
         <DashboardMetric
           title="Movimientos de stock"

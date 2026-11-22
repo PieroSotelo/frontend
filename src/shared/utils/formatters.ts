@@ -52,3 +52,15 @@ export const formatMediumDateUTC = (value: string | Date | null | undefined): st
     ? new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' }).format(date)
     : '—'
 }
+
+export const formatDateUTC = (value: string | Date | null | undefined): string => {
+  const date = parseDate(value)
+  return date
+    ? new Intl.DateTimeFormat('es-PE', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(date)
+    : '—'
+}

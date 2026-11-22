@@ -2,22 +2,43 @@ import React, { useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
 import { useAccessibleDialog } from '../../../shared/hooks/useAccessibleDialog';
+import {
+  primaryActionButtonClass,
+  secondaryActionButtonClass,
+} from '../../../shared/styles/controlClasses';
 
+/**
+ * @typedef {import('../../../shared/types/api').Warehouse} Warehouse
+ * @typedef {import('../../../shared/types/api').WarehousePayload} WarehousePayload
+ * @typedef {{name: string, address: string, ubigeoCode: string}} WarehouseFormState
+ * @typedef {keyof WarehouseFormState} WarehouseFormField
+ */
+
+/** @param {Warehouse | null} warehouse */
 const createInitialFormState = (warehouse) => ({
   name: warehouse?.name || '',
   address: warehouse?.address || '',
   ubigeoCode: warehouse?.ubigeoCode || '',
 });
 
+/**
+ * @param {{
+ *   isOpen: boolean,
+ *   onClose: () => void,
+ *   onSave: (payload: WarehousePayload) => void | Promise<void>,
+ *   warehouseToEdit: Warehouse | null
+ * }} props
+ */
 export const WarehouseModal = ({ isOpen, onClose, onSave, warehouseToEdit }) => {
   const [formData, setFormData] = useState(() => createInitialFormState(warehouseToEdit));
-  const [errors, setErrors] = useState({});
-  const [touched, setTouched] = useState({});
+  const [errors, setErrors] = useState(/** @type {Partial<Record<WarehouseFormField, string>>} */ ({}));
+  const [touched, setTouched] = useState(/** @type {Partial<Record<WarehouseFormField, boolean>>} */ ({}));
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const savingRef = useRef(false);
   const dialogRef = useAccessibleDialog(isOpen, onClose);
 
+  /** @param {WarehouseFormField} name @param {string} value */
   const validateField = (name, value) => {
     const trimmedValue = value.trim();
     if (!trimmedValue) {
@@ -45,16 +66,20 @@ export const WarehouseModal = ({ isOpen, onClose, onSave, warehouseToEdit }) => 
     return '';
   };
 
+  /** @param {import('react').ChangeEvent<HTMLInputElement>} event */
   const handleChange = (event) => {
-    const { name, value } = event.target;
+    const name = /** @type {WarehouseFormField} */ (event.target.name);
+    const { value } = event.target;
     setFormData((previous) => ({ ...previous, [name]: value }));
     setTouched((previous) => ({ ...previous, [name]: true }));
     setErrors((previous) => ({ ...previous, [name]: validateField(name, value) }));
     setSubmitError('');
   };
 
+  /** @param {import('react').FocusEvent<HTMLInputElement>} event */
   const handleBlur = (event) => {
-    const { name, value } = event.target;
+    const name = /** @type {WarehouseFormField} */ (event.target.name);
+    const { value } = event.target;
     setTouched((previous) => ({ ...previous, [name]: true }));
     setErrors((previous) => ({ ...previous, [name]: validateField(name, value) }));
   };
@@ -62,7 +87,7 @@ export const WarehouseModal = ({ isOpen, onClose, onSave, warehouseToEdit }) => 
   const validateAll = () => {
     const nextErrors = Object.fromEntries(
       Object.entries(formData)
-        .map(([name, value]) => [name, validateField(name, value)])
+        .map(([name, value]) => [name, validateField(/** @type {WarehouseFormField} */ (name), value)])
         .filter(([, error]) => error),
     );
     setErrors(nextErrors);
@@ -70,6 +95,7 @@ export const WarehouseModal = ({ isOpen, onClose, onSave, warehouseToEdit }) => 
     return Object.keys(nextErrors).length === 0;
   };
 
+  /** @param {import('react').FormEvent<HTMLFormElement>} event */
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (savingRef.current || !validateAll()) return;
@@ -93,6 +119,7 @@ export const WarehouseModal = ({ isOpen, onClose, onSave, warehouseToEdit }) => 
 
   if (!isOpen) return null;
 
+  /** @param {WarehouseFormField} field */
   const inputClassName = (field) =>
     `w-full text-xs p-2.5 rounded-lg border ${
       touched[field] && errors[field] ? 'border-red-500 bg-red-50' : 'border-gray-200'
@@ -186,13 +213,13 @@ export const WarehouseModal = ({ isOpen, onClose, onSave, warehouseToEdit }) => 
           </div>
 
           <div className="flex justify-end gap-3 border-t border-gray-100 pt-4">
-            <button type="button" onClick={onClose} className="rounded-lg border border-gray-200 px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-50">
-              Cancelar
+            <button type="button" onClick={onClose} className={secondaryActionButtonClass}>
+              Descartar cambios
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-[#609b2e] px-4 py-2 text-xs font-bold text-white hover:bg-[#4d7c24] disabled:cursor-not-allowed disabled:opacity-60"
+              className={primaryActionButtonClass}
             >
               {saving ? 'Guardando...' : warehouseToEdit ? 'Guardar cambios' : 'Crear almacén'}
             </button>

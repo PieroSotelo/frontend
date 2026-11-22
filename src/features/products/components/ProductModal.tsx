@@ -6,6 +6,10 @@ import type { Product, ProductPayload } from '../../../shared/types/api';
 import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
 import { useAccessibleDialog } from '../../../shared/hooks/useAccessibleDialog';
 import {
+  primaryActionButtonClass,
+  secondaryActionButtonClass,
+} from '../../../shared/styles/controlClasses';
+import {
   buildProductPayload,
   createInitialFormState,
   productFormFields,
@@ -327,14 +331,14 @@ export const ProductModal = ({
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="px-4 py-2 text-xs font-semibold text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+              className={secondaryActionButtonClass}
             >
-              Cancelar
+              Descartar cambios
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 text-xs font-semibold text-white bg-[#609b2e] rounded-lg hover:bg-[#4d7c24] transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-60"
+              className={primaryActionButtonClass}
             >
               {saving ? 'Guardando...' : productToEdit ? 'Guardar Cambios' : 'Crear Producto'}
             </button>

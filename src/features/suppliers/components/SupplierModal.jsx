@@ -2,7 +2,19 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
 import { useAccessibleDialog } from '../../../shared/hooks/useAccessibleDialog';
+import {
+  primaryActionButtonClass,
+  secondaryActionButtonClass,
+} from '../../../shared/styles/controlClasses';
 
+/**
+ * @typedef {import('../../../shared/types/api').Supplier} Supplier
+ * @typedef {import('../../../shared/types/api').SupplierPayload} SupplierPayload
+ * @typedef {{commercialName: string, phone: string, email: string, ubigeoCode: string, ruc: string, address: string}} SupplierFormState
+ * @typedef {keyof SupplierFormState} SupplierFormField
+ */
+
+/** @type {SupplierFormState} */
 const emptyFormState = {
  commercialName: '',
  phone: '',
@@ -12,6 +24,7 @@ const emptyFormState = {
  address: '',
 };
 
+/** @param {Supplier | null} supplier */
 const createInitialFormState = (supplier) => supplier
  ? {
      commercialName: supplier.commercialName || '',
@@ -21,12 +34,20 @@ const createInitialFormState = (supplier) => supplier
      ruc: supplier.ruc || '',
      address: supplier.address || '',
    }
- : emptyFormState;
+ : { ...emptyFormState };
 
+/**
+ * @param {{
+ *   isOpen: boolean,
+ *   onClose: () => void,
+ *   onSave: (payload: SupplierPayload) => void | Promise<void>,
+ *   supplierToEdit: Supplier | null
+ * }} props
+ */
 export const SupplierModal = ({ isOpen, onClose, onSave, supplierToEdit }) => {
  const [formData, setFormData] = useState(() => createInitialFormState(supplierToEdit));
- const [errors, setErrors] = useState({});
- const [touched, setTouched] = useState({});
+ const [errors, setErrors] = useState(/** @type {Partial<Record<SupplierFormField, string>>} */ ({}));
+ const [touched, setTouched] = useState(/** @type {Partial<Record<SupplierFormField, boolean>>} */ ({}));
  const [saving, setSaving] = useState(false);
  const [submitError, setSubmitError] = useState('');
  const savingRef = useRef(false);
@@ -42,6 +63,7 @@ export const SupplierModal = ({ isOpen, onClose, onSave, supplierToEdit }) => {
    savingRef.current = false;
  }, [isOpen, supplierToEdit]);
 
+  /** @param {SupplierFormField} name @param {string} value */
   const validateField = (name, value) => {
     let errorMsg = '';
     const trimmedValue = value.trim();
@@ -66,12 +88,20 @@ export const SupplierModal = ({ isOpen, onClose, onSave, supplierToEdit }) => {
         errorMsg = 'El teléfono debe contener exactamente 9 dígitos.';
       }
     }
+    if (name === 'ubigeoCode' && trimmedValue && !/^\d{6}$/.test(trimmedValue)) {
+      errorMsg = 'El código de ubigeo debe contener exactamente 6 dígitos.';
+    }
+    if (name === 'address' && trimmedValue && trimmedValue.length < 5) {
+      errorMsg = 'La dirección debe tener al menos 5 caracteres.';
+    }
 
     return errorMsg;
   };
 
+  /** @param {import('react').ChangeEvent<HTMLInputElement>} e */
   const handleChange = (e) => {
-    const { name, value } = e.target;
+    const name = /** @type {SupplierFormField} */ (e.target.name);
+    const { value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
     setTouched((prev) => ({ ...prev, [name]: true }));
     const fieldError = validateField(name, value);
@@ -80,8 +110,11 @@ export const SupplierModal = ({ isOpen, onClose, onSave, supplierToEdit }) => {
   };
 
   const validateAll = () => {
+    /** @type {Partial<Record<SupplierFormField, string>>} */
     const newErrors = {};
-    Object.keys(formData).forEach((key) => {
+    /** @type {SupplierFormField[]} */
+    const fields = ['commercialName', 'phone', 'email', 'ubigeoCode', 'ruc', 'address'];
+    fields.forEach((key) => {
       const err = validateField(key, formData[key]);
       if (err) newErrors[key] = err;
     });
@@ -99,6 +132,7 @@ export const SupplierModal = ({ isOpen, onClose, onSave, supplierToEdit }) => {
     return Object.keys(newErrors).length === 0;
   };
 
+  /** @param {import('react').FormEvent<HTMLFormElement>} e */
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (savingRef.current || !validateAll()) return;
@@ -125,7 +159,7 @@ export const SupplierModal = ({ isOpen, onClose, onSave, supplierToEdit }) => {
         role="dialog"
         aria-modal="true"
         aria-labelledby="supplier-modal-title"
-        tabIndex="-1"
+        tabIndex={-1}
         className="bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden border border-gray-100"
       >
         <div className="flex justify-between items-center px-6 py-4 border-b border-gray-100">
@@ -234,10 +268,15 @@ export const SupplierModal = ({ isOpen, onClose, onSave, supplierToEdit }) => {
                 name="ubigeoCode"
                 value={formData.ubigeoCode}
                 onChange={handleChange}
+                aria-invalid={Boolean(touched.ubigeoCode && errors.ubigeoCode)}
+                aria-describedby={touched.ubigeoCode && errors.ubigeoCode ? 'supplier-ubigeo-error' : undefined}
                 className={`w-full text-xs p-2.5 rounded-lg border ${
                   touched.ubigeoCode && errors.ubigeoCode ? 'border-red-500 bg-red-50' : 'border-gray-200'
                 } focus:outline-none focus:border-[#609b2e]`}
               />
+              {touched.ubigeoCode && errors.ubigeoCode && (
+                <p id="supplier-ubigeo-error" className="text-[10px] font-bold text-red-500 mt-1">{errors.ubigeoCode}</p>
+              )}
             </div>
             <div>
               <label htmlFor="supplier-address" className="block text-xs font-bold text-gray-700 mb-1">Dirección</label>
@@ -247,10 +286,15 @@ export const SupplierModal = ({ isOpen, onClose, onSave, supplierToEdit }) => {
                 name="address"
                 value={formData.address}
                 onChange={handleChange}
+                aria-invalid={Boolean(touched.address && errors.address)}
+                aria-describedby={touched.address && errors.address ? 'supplier-address-error' : undefined}
                 className={`w-full text-xs p-2.5 rounded-lg border ${
                   touched.address && errors.address ? 'border-red-500 bg-red-50' : 'border-gray-200'
                 } focus:outline-none focus:border-[#609b2e]`}
               />
+              {touched.address && errors.address && (
+                <p id="supplier-address-error" className="text-[10px] font-bold text-red-500 mt-1">{errors.address}</p>
+              )}
             </div>
           </div>
 
@@ -259,14 +303,14 @@ export const SupplierModal = ({ isOpen, onClose, onSave, supplierToEdit }) => {
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="px-4 py-2 text-xs font-semibold text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+              className={secondaryActionButtonClass}
             >
-              Cancelar
+              Descartar cambios
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 text-xs font-semibold text-white bg-[#609b2e] rounded-lg hover:bg-[#4d7c24] transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-60"
+              className={primaryActionButtonClass}
             >
               {saving ? 'Guardando...' : supplierToEdit ? 'Guardar Cambios' : 'Crear Proveedor'}
             </button>

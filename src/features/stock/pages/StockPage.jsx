@@ -12,6 +12,7 @@ import {
   filterSelectClass,
   iconActionButtonClass,
 } from '../../../shared/styles/controlClasses';
+/** @typedef {import('../../../shared/types/api').Stock} Stock */
 
 const stockStatuses = [
   { value: ACTIVE_STATE, label: 'Activo', badge: entityStatusClasses.active },
@@ -20,7 +21,9 @@ const stockStatuses = [
   { value: 'OUT_OF_STOCK', label: 'Agotado', badge: entityStatusClasses.inactive },
   { value: 'PENDING', label: 'En revisión', badge: 'bg-amber-100 text-amber-700' },
 ];
+/** @param {{id?: string | number, _id?: string} | null | undefined} record */
 const getId = (record) => record?.id ?? record?._id ?? '';
+/** @param {string | null | undefined} status */
 const getStatus = (status) => stockStatuses.find((item) => item.value === status) || {
   label: status || 'Sin estado',
   badge: 'bg-gray-100 text-gray-700',
@@ -30,7 +33,7 @@ export const StockPage = () => {
   const { stocks, products, warehouses, loading, error, loadData } = useStock();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [selectedStock, setSelectedStock] = useState(null);
+  const [selectedStock, setSelectedStock] = useState(/** @type {Stock | null} */ (null));
   const stockDialogRef = useAccessibleDialog(Boolean(selectedStock), () => setSelectedStock(null));
 
   const productsById = useMemo(() => new Map(products.map((product) => [String(getId(product)), product])), [products]);
@@ -94,9 +97,9 @@ export const StockPage = () => {
               <th className="px-3 py-3">ID</th><th className="px-3 py-3">Producto</th><th className="px-3 py-3">Almacén</th><th className="px-3 py-3">Cantidad</th><th className="px-3 py-3">Estado</th><th className="px-3 py-3">Última actualización</th><th className="px-3 py-3 text-center">Acciones</th>
             </tr></thead>
             <tbody className="divide-y divide-gray-100">
-              {loading ? <tr><td colSpan="7" className="py-8 text-center text-gray-400">Cargando stock...</td></tr>
-                : error ? <tr><td colSpan="7" className="py-8 text-center text-red-600">{error}</td></tr>
-                  : filteredStocks.length === 0 ? <tr><td colSpan="7" className="py-8 text-center text-gray-400">No hay registros de stock.</td></tr>
+              {loading ? <tr><td colSpan={7} className="py-8 text-center text-gray-400">Cargando stock...</td></tr>
+                : error ? <tr><td colSpan={7} className="py-8 text-center text-red-600">{error}</td></tr>
+                  : filteredStocks.length === 0 ? <tr><td colSpan={7} className="py-8 text-center text-gray-400">No hay registros de stock.</td></tr>
                     : pageStocks.map((stock) => {
                       const status = getStatus(stock.status);
                       return <tr key={stock.id} className="hover:bg-gray-50">
