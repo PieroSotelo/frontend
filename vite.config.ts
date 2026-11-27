@@ -10,13 +10,13 @@ export default defineConfig({
   server: {
     proxy: {
       '/analytics': {
-        target: 'http://3.221.12.102:30002',
+        target: 'http://localhost:8080',
         changeOrigin: true,
         secure: false,
         rewrite: (path) => path.replace(/^\/analytics/, ''),
       } satisfies ProxyOptions,
       '/api': {
-        target: 'http://23.21.64.89:30001',
+        target: 'http://localhost:8081',
         changeOrigin: true,
         secure: false,
         configure: (proxy) => {

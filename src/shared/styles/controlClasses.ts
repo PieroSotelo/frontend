@@ -25,5 +25,3 @@ export const movementStatusClasses = {
   entry: 'bg-green-100 text-green-800',
   exit: 'bg-rose-100 text-rose-800',
 }
-
-export const retryButtonClass = 'font-bold underline'

@@ -10,7 +10,6 @@ import { PaginationControls } from '../../../shared/components/PaginationControl
 import {
   filterInputClass,
   primaryActionButtonClass,
-  retryButtonClass,
   secondaryActionButtonClass,
 } from '../../../shared/styles/controlClasses';
 import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
@@ -196,7 +195,7 @@ export const SalesPage = () => {
       </section>
 
       <section className="space-y-4 rounded-xl bg-white p-6 shadow-sm">
-        {error && <div role="alert" className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">{error}<button type="button" onClick={() => void loadData()} className={retryButtonClass}>Reintentar</button></div>}
+        {error && <div role="alert" className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">{error}<button type="button" onClick={() => void loadData()} className="font-bold underline">Reintentar</button></div>}
         {notice && <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-xs font-medium text-green-700">{notice}</div>}
         <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
           <h2 className="text-lg font-bold text-gray-900">Gestión de Ventas</h2>
