@@ -1,11 +1,11 @@
-import { getPersonAnalytics, type PersonAnalytics } from '../../features/customers/services/personAnalyticsService'
+import { getPersonAnalytics, type PersonAnalytics } from '../../features/customers'
 import {
     getProductAnalytics,
     getProductSalesSummary,
     type ProductAnalytics,
     type ProductSalesSummary,
-} from '../../features/products/services/productAnalyticsService'
-import { getSupplierAnalytics, type SupplierAnalytics } from '../../features/suppliers/services/supplierAnalyticsService'
+} from '../../features/products'
+import { getSupplierAnalytics, type SupplierAnalytics } from '../../features/suppliers'
 import { getProducts, getSaleOrders, getWarehouses } from '../../shared/api/clientApi'
 import type { Product, SaleOrder, Warehouse } from '../../shared/types/api'
 import {

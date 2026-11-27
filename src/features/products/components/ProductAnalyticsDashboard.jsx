@@ -17,6 +17,11 @@ import {
   getProductSalesSummary,
 } from '../services/productAnalyticsService';
 import { formatCurrency, formatDateUTC, formatQuantity } from '../../../shared/utils/formatters';
+import {
+  buildSalesRequestFilters,
+  mapInventoryChartItems,
+  mapPriceRangeChartItems,
+} from '../utils/productAnalytics';
 
 /**
  * @typedef {import('../services/productAnalyticsService').ProductAnalytics} ProductAnalytics
@@ -347,30 +352,15 @@ export const ProductAnalyticsDashboard = ({ products = [], refreshKey = 0 }) => 
   /** @param {import('react').FormEvent<HTMLFormElement>} event */
   const handleSalesSearch = (event) => {
     event.preventDefault();
-    setSalesFilterError('');
-    if (salesFilters.date_from && salesFilters.date_to && salesFilters.date_from > salesFilters.date_to) {
-      setSalesFilterError('La fecha inicial debe ser anterior o igual a la fecha final.');
-      return;
+    const { error: filterError, filters } = buildSalesRequestFilters(salesFilters);
+    setSalesFilterError(filterError);
+    if (filters) {
+      setSalesRequestFilters(filters);
     }
-    const filters = {};
-    if (salesFilters.date_from) filters.date_from = `${salesFilters.date_from}T00:00:00`;
-    if (salesFilters.date_to) {
-      const exclusiveDate = new Date(`${salesFilters.date_to}T00:00:00Z`);
-      exclusiveDate.setUTCDate(exclusiveDate.getUTCDate() + 1);
-      filters.date_to = exclusiveDate.toISOString();
-    }
-    if (salesFilters.status.trim()) filters.status = salesFilters.status.trim().toUpperCase();
-    setSalesRequestFilters(filters);
   };
 
-  const inventoryItems = (analytics?.inventory || []).map((item) => ({
-    ...item,
-    label: stateLabelMap[item.state] || `Estado ${item.state}`,
-  }));
-  const priceRangeItems = (analytics?.priceRanges || []).map((item) => ({
-    ...item,
-    label: item.price_range === '500 a mas' ? 'S/ 500 a más' : `S/ ${item.price_range}`,
-  }));
+  const inventoryItems = mapInventoryChartItems(analytics?.inventory, stateLabelMap);
+  const priceRangeItems = mapPriceRangeChartItems(analytics?.priceRanges);
   const maxInventory = Math.max(1, ...inventoryItems.map((item) => item.total_quantity));
   const maxSales = Math.max(1, ...expiringSales.map((item) => item.sales_total));
 

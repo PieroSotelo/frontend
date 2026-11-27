@@ -1,10 +1,13 @@
 import axios from 'axios'
 
-const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '',
-  headers: {
-    'Content-Type': 'application/json',
-  },
-});
+export const createHttpClient = (baseURL: string) =>
+  axios.create({
+    baseURL,
+    headers: {
+      'Content-Type': 'application/json',
+    },
+  })
+
+const api = createHttpClient(import.meta.env.VITE_API_URL || '')
 
 export default api

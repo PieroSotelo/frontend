@@ -11,6 +11,7 @@ import {
   filterInputWithIconClass,
   filterSelectClass,
   primaryActionButtonClass,
+  retryButtonClass,
 } from '../../../shared/styles/controlClasses';
 /** @typedef {import('../../../shared/types/api').Warehouse} Warehouse */
 /** @typedef {import('../../../shared/types/api').WarehousePayload} WarehousePayload */
@@ -203,7 +204,7 @@ export const WarehousesPage = () => {
                 <tr>
                   <td colSpan={6} className="py-8 text-center font-medium text-red-600">
                     {error}{' '}
-                    <button type="button" onClick={() => void refetch()} className="font-bold underline">Reintentar</button>
+                    <button type="button" onClick={() => void refetch()} className={retryButtonClass}>Reintentar</button>
                   </td>
                 </tr>
               ) : filteredWarehouses.length === 0 ? (
