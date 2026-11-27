@@ -10,15 +10,26 @@ export default defineConfig({
   server: {
     proxy: {
       '/analytics': {
-        target: 'http://localhost:8000',
+        target: 'http://3.221.12.102:30002',
         changeOrigin: true,
         secure: false,
         rewrite: (path) => path.replace(/^\/analytics/, ''),
       } satisfies ProxyOptions,
       '/api': {
-        target: 'http://localhost:8081',
+        target: 'http://23.21.64.89:30001',
         changeOrigin: true,
         secure: false,
+        configure: (proxy) => {
+          const eventProxy = proxy as unknown as {
+            on: (
+              event: string,
+              listener: (proxyReq: { removeHeader: (name: string) => void }) => void,
+            ) => void
+          }
+          eventProxy.on('proxyReq', (proxyReq) => {
+            proxyReq.removeHeader('origin')
+          })
+        },
       } satisfies ProxyOptions,
     },
   },
