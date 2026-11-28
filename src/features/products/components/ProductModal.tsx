@@ -151,7 +151,6 @@ export const ProductModal = ({
                     const categoryId = category.id || category._id || index;
                     const categoryName =
                       category.name ||
-                      category['nombre'] ||
                       category.description ||
                       `Categoría ${categoryId}`;
                     return (
@@ -182,12 +181,8 @@ export const ProductModal = ({
                     const supplierId = supplier.id || supplier._id || index;
                     const supplierName =
                       supplier.commercialName ||
-                      supplier['nombrecomercial'] ||
-                      supplier.commercialname ||
                       supplier.name ||
-                      supplier['nombre'] ||
                       supplier.email ||
-                      supplier['correo electrónico'] ||
                       `Proveedor ${index + 1}`;
 
                     return (

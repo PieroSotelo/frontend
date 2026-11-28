@@ -203,6 +203,7 @@ export const CustomersPage = () => {
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <h2 className="text-base font-bold text-gray-800">Directorio de Personas</h2>
           <button
+            type="button"
             onClick={openCreate}
             className={primaryActionButtonClass}
           >
@@ -243,7 +244,7 @@ export const CustomersPage = () => {
           <div role="alert" className="flex flex-col gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700 sm:flex-row sm:items-center sm:justify-between">
             <span>{loadError || actionError}</span>
             {loadError && (
-              <button onClick={refetch} className="font-bold underline">
+              <button type="button" onClick={refetch} className="font-bold underline">
                 Reintentar
               </button>
             )}

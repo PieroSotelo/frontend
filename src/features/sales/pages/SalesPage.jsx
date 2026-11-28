@@ -2,17 +2,30 @@
 import React, { useMemo, useState } from 'react';
 import { Eye, Plus, Printer, Search, X } from 'lucide-react';
 import { useSales } from '../hooks/useSales';
-import { ACTIVE_STATE, PERSON_ROLE } from '../../../shared/constants/domain';
+import {
+  ACTIVE_STATE,
+  DELIVERY_TYPE_LABELS,
+  MAX_SALE_ITEMS,
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_METHODS,
+  PERSON_ROLE,
+} from '../../../shared/constants/domain';
 import { formatCurrency, formatDateTime } from '../../../shared/utils/formatters';
 import { useAccessibleDialog } from '../../../shared/hooks/useAccessibleDialog';
 import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
 import { PaginationControls } from '../../../shared/components/PaginationControls';
 import {
   filterInputClass,
+  formFieldClass,
   primaryActionButtonClass,
+  retryButtonClass,
   secondaryActionButtonClass,
 } from '../../../shared/styles/controlClasses';
-import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
+import {
+  buildSaleOrderPayload,
+  createEmptySaleItem,
+  validateSaleDraft,
+} from '../utils/salesForm';
 
 /** @typedef {import('../../../shared/types/api').EntityId} EntityId */
 /** @typedef {import('../../../shared/types/api').Person} Person */
@@ -21,11 +34,9 @@ import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
 /** @typedef {{clientId: string; productId: string; quantity: string}} SaleDraftItem */
 /** @typedef {{personId: string; warehouseId: string; deliveryType: string; paymentMethod: string; notes: string; items: SaleDraftItem[]}} SaleDraft */
 
-/** @type {Record<string, string>} */
-const deliveryLabels = { DO: 'Delivery', LO: 'Recojo en tienda' };
-/** @type {Record<string, string>} */
-const paymentLabels = { EF: 'Efectivo', YA: 'Yape', PL: 'Plin', TR: 'Tarjeta' };
-const fieldClass = 'w-full rounded-lg border border-[#dde5dd] bg-[#fafafa] px-3 py-2.5 text-sm text-gray-800 outline-none transition focus:border-[#609b2e] focus:bg-white focus:ring-2 focus:ring-[#609b2e]/10';
+const deliveryLabels = DELIVERY_TYPE_LABELS;
+const paymentLabels = PAYMENT_METHOD_LABELS;
+const fieldClass = formFieldClass;
 
 /** @param {{id?: EntityId; _id?: string} | null | undefined} record */
 const getId = (record) => record?.id ?? record?._id ?? '';
@@ -119,60 +130,48 @@ export const SalesPage = () => {
   };
 
   const addItem = () => {
-    if (form.items.length >= 5) {
-      setFormError('Máximo 5 productos por venta.');
+    if (form.items.length >= MAX_SALE_ITEMS) {
+      setFormError(`Máximo ${MAX_SALE_ITEMS} productos por venta.`);
       return;
     }
     setFormError('');
     const clientId = `${itemIdPrefix}-${nextItemId}`;
     setNextItemId((current) => current + 1);
-    setForm((current) => ({ ...current, items: [...current.items, createSaleItem(clientId)] }));
+    setForm((current) => ({ ...current, items: [...current.items, createEmptySaleItem(clientId)] }));
   };
 
   /** @param {React.FormEvent<HTMLFormElement>} event */
   const submitSale = async (event) => {
     event.preventDefault();
+    if (saving) return;
     setFormError('');
     setNotice('');
-    /** @type {Record<string, string>} */
-    const errors = {};
-    if (!form.personId) errors.personId = 'Selecciona un cliente.';
-    if (!form.warehouseId) errors.warehouseId = 'Selecciona un almacén.';
-    if (!form.deliveryType) errors.deliveryType = 'Selecciona el tipo de entrega.';
-    if (!form.paymentMethod) errors.paymentMethod = 'Selecciona el método de pago.';
-    form.items.forEach((item) => {
-      if (!item.productId) errors[`item-${item.clientId}-productId`] = 'Selecciona un producto.';
-      if (!Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1) {
-        errors[`item-${item.clientId}-quantity`] = 'Ingresa una cantidad entera mayor que cero.';
-      }
-    });
-    setFieldErrors(errors);
-    if (Object.keys(errors).length) {
-      setFormError('Revisa los campos indicados antes de guardar.');
+    const validation = validateSaleDraft(form);
+    setFieldErrors(validation.errors);
+    if (!validation.valid) {
+      setFormError(validation.formError);
       return;
     }
 
     setOperationStatus('saving');
     try {
-      const refreshed = await registerSale({
-        personId: form.personId,
-        warehouseId: form.warehouseId,
-        deliveryType: form.deliveryType,
-        paymentMethod: form.paymentMethod,
-        notes: form.notes.trim(),
-        items: form.items.map((item) => ({ productId: item.productId, quantity: Number(item.quantity) })),
-      });
+      const payload = buildSaleOrderPayload(form, productsById);
+      const result = await registerSale(payload);
+      if (!result.ok) {
+        setOperationStatus('error');
+        setFormError(result.message);
+        return;
+      }
+
       setFormOpen(false);
       resetForm();
-      setNotice(refreshed
-        ? 'La venta se registró correctamente.'
-        : 'La venta se registró, pero no se pudo actualizar la lista. Reintenta la carga.');
-    } catch (saveError) {
-      console.error('Error al registrar la venta:', saveError);
-      setOperationStatus('error');
-      setFormError(getApiErrorMessage(saveError, 'No se pudo registrar la venta.'));
+      setNotice(
+        result.refreshed
+          ? 'La venta se registró correctamente.'
+          : 'La venta se registró, pero no se pudo actualizar la lista. Reintenta la carga.',
+      );
     } finally {
-      setOperationStatus((current) => current === 'saving' ? 'idle' : current);
+      setOperationStatus((current) => (current === 'saving' ? 'idle' : current));
     }
   };
 
@@ -195,7 +194,7 @@ export const SalesPage = () => {
       </section>
 
       <section className="space-y-4 rounded-xl bg-white p-6 shadow-sm">
-        {error && <div role="alert" className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">{error}<button type="button" onClick={() => void loadData()} className="font-bold underline">Reintentar</button></div>}
+        {error && <div role="alert" className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">{error}<button type="button" onClick={() => void loadData()} className={retryButtonClass}>Reintentar</button></div>}
         {notice && <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-xs font-medium text-green-700">{notice}</div>}
         <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
           <h2 className="text-lg font-bold text-gray-900">Gestión de Ventas</h2>
@@ -233,7 +232,10 @@ export const SalesPage = () => {
                 </label>
                 <label className="space-y-1 text-[11px] font-bold uppercase tracking-wide text-gray-600">Método de pago *
                   <select required value={form.paymentMethod} aria-invalid={Boolean(fieldErrors.paymentMethod)} aria-describedby={fieldErrors.paymentMethod ? 'sale-payment-error' : undefined} onChange={(event) => { setForm((current) => ({ ...current, paymentMethod: event.target.value })); setFieldErrors((current) => ({ ...current, paymentMethod: '' })); }} className={fieldClass}>
-                    <option value="">-- Seleccionar --</option><option value="EF">Efectivo</option><option value="YA">Yape</option><option value="PL">Plin</option><option value="TR">Tarjeta</option>
+                    <option value="">-- Seleccionar --</option>
+                  {PAYMENT_METHODS.map((method) => (
+                    <option key={method.value} value={method.value}>{method.label}</option>
+                  ))}
                   </select>
                   {fieldErrors.paymentMethod && <span id="sale-payment-error" className="block normal-case text-red-700">{fieldErrors.paymentMethod}</span>}
                 </label>

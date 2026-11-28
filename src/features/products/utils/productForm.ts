@@ -1,5 +1,6 @@
 import type { Category, Product, ProductPayload, Supplier } from '../../../shared/types/api'
 import { ACTIVE_STATE, INACTIVE_STATE } from '../../../shared/constants/domain'
+import { centsToAmount, MAX_ITEM_QUANTITY, parseMoneyToCents } from '../../../shared/utils/money'
 
 export type ProductFormState = {
   categoryId: string
@@ -56,12 +57,22 @@ export const validateProductField = (field: ProductFormField, value: string): st
     return 'La descripción contiene caracteres no permitidos.'
   }
 
-  if (field === 'unitPrice' && (!value || Number.isNaN(Number(value)) || Number(value) <= 0)) {
-    return 'El precio debe ser un número positivo mayor a 0.'
+  if (field === 'unitPrice') {
+    const unitCents = parseMoneyToCents(value)
+    if (unitCents === null || unitCents <= 0) {
+      return 'El precio debe ser un monto válido mayor a 0 (máximo 2 decimales).'
+    }
   }
 
-  if (field === 'quantity' && (value === '' || Number.isNaN(Number(value)) || Number(value) < 0)) {
-    return 'Ingrese un stock válido (0 o mayor).'
+  if (field === 'quantity') {
+    const trimmed = value.trim()
+    if (!/^\d+$/.test(trimmed)) {
+      return 'Ingrese un stock válido (0 o mayor, solo enteros).'
+    }
+    const parsed = Number(trimmed)
+    if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > MAX_ITEM_QUANTITY) {
+      return `Ingrese un stock entre 0 y ${MAX_ITEM_QUANTITY}.`
+    }
   }
 
   if (field === 'expirationDate') {
@@ -97,7 +108,8 @@ export const buildProductPayload = (
   categories: Category[],
   suppliers: Supplier[],
 ): ProductPayload => {
-  const stock = Number(formData.quantity)
+  const stock = Number.parseInt(formData.quantity.trim(), 10)
+  const unitCents = parseMoneyToCents(formData.unitPrice) ?? 0
   const categoryId = formData.categoryId || categories[0]?.id || categories[0]?._id || ''
   const supplierId = formData.supplierId || suppliers[0]?.id || suppliers[0]?._id || ''
 
@@ -105,8 +117,8 @@ export const buildProductPayload = (
     ...formData,
     categoryId: resolveId(categoryId),
     supplierId: resolveId(supplierId),
-    unitPrice: Number(formData.unitPrice),
-    quantity: stock,
+    unitPrice: centsToAmount(unitCents),
+    quantity: Number.isSafeInteger(stock) && stock >= 0 ? stock : 0,
     state: stock === 0 ? INACTIVE_STATE : ACTIVE_STATE,
     expirationDate: formData.expirationDate.includes('T')
       ? formData.expirationDate

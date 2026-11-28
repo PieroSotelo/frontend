@@ -206,14 +206,14 @@ export const ProductsPage = () => {
               {loading ? (
                 <tr>
                   <td colSpan={11} className="py-8 text-center text-gray-400 font-medium">
-                    Cargando productos desde Kubernetes...
+                    Cargando productos...
                   </td>
                 </tr>
               ) : error ? (
                 <tr>
                   <td colSpan={11} className="py-8 text-center text-red-600 font-medium">
                     {error}{' '}
-                    <button onClick={refetch} className="font-bold underline">
+                    <button type="button" onClick={refetch} className="font-bold underline">
                       Reintentar
                     </button>
                   </td>

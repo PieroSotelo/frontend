@@ -220,7 +220,7 @@ export const SuppliersPage = () => {
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-red-600 font-medium">
                     {error}{' '}
-                    <button onClick={refetch} className="font-bold underline">
+                    <button type="button" onClick={refetch} className="font-bold underline">
                       Reintentar
                     </button>
                   </td>

@@ -37,7 +37,7 @@ export const RecentTable = ({ records = [], loading, error, onRetry }) => {
       <div role="alert" className="bg-red-50 text-red-600 rounded-xl p-4 shadow-sm border border-red-200 text-xs font-semibold">
         {error}
         {onRetry && (
-          <button onClick={onRetry} className="ml-3 font-bold underline">
+          <button type="button" onClick={onRetry} className="ml-3 font-bold underline">
             Reintentar
           </button>
         )}

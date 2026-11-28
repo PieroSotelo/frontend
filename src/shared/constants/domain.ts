@@ -26,3 +26,45 @@ export const PERSON_ROLES = [
   { value: PERSON_ROLE.WAREHOUSE, label: PERSON_ROLE_LABELS[PERSON_ROLE.WAREHOUSE] },
   { value: PERSON_ROLE.CLIENT, label: PERSON_ROLE_LABELS[PERSON_ROLE.CLIENT] },
 ]
+
+export const DELIVERY_TYPE = {
+  DELIVERY: 'DO',
+  STORE_PICKUP: 'LO',
+} as const
+
+export type DeliveryType = (typeof DELIVERY_TYPE)[keyof typeof DELIVERY_TYPE]
+
+export const DELIVERY_TYPE_LABELS: Record<string, string> = {
+  [DELIVERY_TYPE.DELIVERY]: 'Delivery',
+  [DELIVERY_TYPE.STORE_PICKUP]: 'Recojo en tienda',
+}
+
+export const DELIVERY_TYPES = [
+  { value: DELIVERY_TYPE.DELIVERY, label: DELIVERY_TYPE_LABELS[DELIVERY_TYPE.DELIVERY] },
+  { value: DELIVERY_TYPE.STORE_PICKUP, label: DELIVERY_TYPE_LABELS[DELIVERY_TYPE.STORE_PICKUP] },
+] as const
+
+export const PAYMENT_METHOD = {
+  CASH: 'EF',
+  YAPE: 'YA',
+  PLIN: 'PL',
+  CARD: 'TR',
+} as const
+
+export type PaymentMethod = (typeof PAYMENT_METHOD)[keyof typeof PAYMENT_METHOD]
+
+export const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  [PAYMENT_METHOD.CASH]: 'Efectivo',
+  [PAYMENT_METHOD.YAPE]: 'Yape',
+  [PAYMENT_METHOD.PLIN]: 'Plin',
+  [PAYMENT_METHOD.CARD]: 'Tarjeta',
+}
+
+export const PAYMENT_METHODS = [
+  { value: PAYMENT_METHOD.CASH, label: PAYMENT_METHOD_LABELS[PAYMENT_METHOD.CASH] },
+  { value: PAYMENT_METHOD.YAPE, label: PAYMENT_METHOD_LABELS[PAYMENT_METHOD.YAPE] },
+  { value: PAYMENT_METHOD.PLIN, label: PAYMENT_METHOD_LABELS[PAYMENT_METHOD.PLIN] },
+  { value: PAYMENT_METHOD.CARD, label: PAYMENT_METHOD_LABELS[PAYMENT_METHOD.CARD] },
+] as const
+
+export const MAX_SALE_ITEMS = 5

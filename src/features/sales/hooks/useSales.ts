@@ -9,6 +9,10 @@ import {
 import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage'
 import type { Person, Product, SaleOrder, SaleOrderPayload, Warehouse } from '../../../shared/types/api'
 
+export type RegisterSaleResult =
+  | { ok: true; refreshed: boolean }
+  | { ok: false; message: string }
+
 export const useSales = () => {
   const [sales, setSales] = useState<SaleOrder[]>([])
   const [people, setPeople] = useState<Person[]>([])
@@ -16,6 +20,7 @@ export const useSales = () => {
   const [warehouses, setWarehouses] = useState<Warehouse[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [saveError, setSaveError] = useState('')
   const requestId = useRef(0)
 
   const loadData = useCallback(async () => {
@@ -45,9 +50,17 @@ export const useSales = () => {
     }
   }, [])
 
-  const registerSale = useCallback(async (payload: SaleOrderPayload) => {
-    await createSaleOrder(payload)
-    return loadData()
+  const registerSale = useCallback(async (payload: SaleOrderPayload): Promise<RegisterSaleResult> => {
+    setSaveError('')
+    try {
+      await createSaleOrder(payload)
+      const refreshed = await loadData()
+      return { ok: true, refreshed }
+    } catch (err) {
+      const message = getApiErrorMessage(err, 'No se pudo registrar la venta.')
+      setSaveError(message)
+      return { ok: false, message }
+    }
   }, [loadData])
 
   useEffect(() => {
@@ -57,5 +70,5 @@ export const useSales = () => {
     }
   }, [loadData])
 
-  return { sales, people, products, warehouses, loading, error, loadData, registerSale }
+  return { sales, people, products, warehouses, loading, error, saveError, loadData, registerSale }
 }

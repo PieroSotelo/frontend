@@ -13,13 +13,25 @@ import { getSupplierAnalytics } from '../services/supplierAnalyticsService';
 const colors = ['#245b31', '#4d8c46', '#82b977', '#b6d77c', '#668d32', '#9cbd56', '#a8a29e'];
 
 const coverageLabels = {
-  telefono_y_correo: 'Teléfono y correo',
-  solo_telefono: 'Solo teléfono',
-  solo_correo: 'Solo correo',
-  sin_contacto: 'Sin contacto',
+  phoneAndEmail: 'Teléfono y correo',
+  phoneOnly: 'Solo teléfono',
+  emailOnly: 'Solo correo',
+  noContact: 'Sin contacto',
+};
+/** @type {Record<string, keyof typeof coverageLabels>} */
+const backendCoverageStatusMap = {
+  telefono_y_correo: 'phoneAndEmail',
+  solo_telefono: 'phoneOnly',
+  solo_correo: 'emailOnly',
+  sin_contacto: 'noContact',
 };
 /** @type {Record<string, string>} */
-const coverageLabelMap = coverageLabels;
+const coverageLabelMap = Object.fromEntries(
+  Object.entries(backendCoverageStatusMap).map(([backendKey, internalKey]) => [
+    backendKey,
+    coverageLabels[internalKey],
+  ]),
+);
 
 /** @param {{label: string, value: string | number, detail: string, Icon: import('lucide-react').LucideIcon}} props */
 const Metric = ({ label, value, detail, Icon }) => (

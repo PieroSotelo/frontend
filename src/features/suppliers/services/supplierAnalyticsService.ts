@@ -48,18 +48,21 @@ const parseSummaryList = <T>(
     }
 
     const record = entry as Record<string, unknown>
+    const result: Record<string, unknown> = {}
     for (const field of fields) {
-      const fieldValue = record[String(field)]
+      const key = String(field)
+      const fieldValue = record[key]
       const isCount = field === 'supplier_count' || field === 'contacts_count'
       if (
         isCount
           ? typeof fieldValue !== 'number' || !Number.isInteger(fieldValue) || fieldValue < 0
           : typeof fieldValue !== 'string'
       ) {
-        throw new Error(`Contrato inválido en ${endpoint}[${index}].${String(field)}.`)
+        throw new Error(`Contrato inválido en ${endpoint}[${index}].${key}.`)
       }
+      result[key] = fieldValue
     }
-    return record as T
+    return result as unknown as T
   })
 }
 

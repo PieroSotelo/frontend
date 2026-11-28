@@ -133,15 +133,18 @@ const parseSupplier = (value: unknown, endpoint: string, path: string): Supplier
   return {
     id,
     _id: mongoId ?? undefined,
-    commercialName: optionalString(object, 'commercialName', endpoint, path),
-    commercialname: optionalString(object, 'commercialname', endpoint, path),
-    nombrecomercial: optionalString(object, 'nombrecomercial', endpoint, path),
-    name: optionalString(object, 'name', endpoint, path),
-    nombre: optionalString(object, 'nombre', endpoint, path),
+    commercialName:
+      optionalString(object, 'commercialName', endpoint, path) ??
+      optionalString(object, 'commercialname', endpoint, path) ??
+      optionalString(object, 'nombrecomercial', endpoint, path),
+    name:
+      optionalString(object, 'name', endpoint, path) ??
+      optionalString(object, 'nombre', endpoint, path),
     ruc: optionalString(object, 'ruc', endpoint, path),
     phone: optionalString(object, 'phone', endpoint, path),
-    email: optionalString(object, 'email', endpoint, path),
-    'correo electrónico': optionalString(object, 'correo electrónico', endpoint, path),
+    email:
+      optionalString(object, 'email', endpoint, path) ??
+      optionalString(object, 'correo electrónico', endpoint, path),
     ubigeoCode: optionalString(object, 'ubigeoCode', endpoint, path),
     address: optionalString(object, 'address', endpoint, path),
     state: optionalString(object, 'state', endpoint, path),
@@ -211,8 +214,7 @@ const parseCategory = (value: unknown, endpoint: string, path: string): Category
   return {
     id,
     _id: mongoId ?? undefined,
-    name,
-    nombre: localizedName,
+    name: name ?? localizedName,
     description,
   }
 }

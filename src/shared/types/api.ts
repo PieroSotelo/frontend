@@ -30,15 +30,10 @@ export interface Supplier {
   id?: EntityId
   _id?: string
   commercialName?: string | null
-  /** Backend compatibility aliases are retained as external contract fields. */
-  commercialname?: string | null
-  nombrecomercial?: string | null
   name?: string | null
-  nombre?: string | null
   ruc?: string | null
   phone?: string | null
   email?: string | null
-  'correo electrónico'?: string | null
   ubigeoCode?: string | null
   address?: string | null
   state?: string | null
@@ -177,7 +172,5 @@ export interface Category {
   id?: EntityId
   _id?: string
   name?: string | null
-  /** Backend compatibility alias; internal identifiers remain in English. */
-  nombre?: string | null
   description?: string | null
 }

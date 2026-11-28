@@ -25,3 +25,8 @@ export const movementStatusClasses = {
   entry: 'bg-green-100 text-green-800',
   exit: 'bg-rose-100 text-rose-800',
 }
+
+export const retryButtonClass = 'font-bold underline'
+
+export const formFieldClass =
+  'w-full rounded-lg border border-[#dde5dd] bg-[#fafafa] px-3 py-2.5 text-sm text-gray-800 outline-none transition focus:border-[#609b2e] focus:bg-white focus:ring-2 focus:ring-[#609b2e]/10'

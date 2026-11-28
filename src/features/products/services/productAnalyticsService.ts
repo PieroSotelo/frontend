@@ -84,24 +84,31 @@ const parseSummaryList = <T>(
       throw new Error(`Contrato inválido en ${endpoint}[${index}].`)
     }
 
+    const result: Record<string, unknown> = {}
     for (const field of stringFields) {
-      if (typeof entry[String(field)] !== 'string') {
-        throw new Error(`Contrato inválido en ${endpoint}[${index}].${String(field)}.`)
+      const key = String(field)
+      if (typeof entry[key] !== 'string') {
+        throw new Error(`Contrato inválido en ${endpoint}[${index}].${key}.`)
       }
+      result[key] = entry[key]
     }
     for (const field of numericFields) {
-      const fieldValue = entry[String(field)]
+      const key = String(field)
+      const fieldValue = entry[key]
       if (typeof fieldValue !== 'number' || !Number.isFinite(fieldValue) || fieldValue < 0) {
-        throw new Error(`Contrato inválido en ${endpoint}[${index}].${String(field)}.`)
+        throw new Error(`Contrato inválido en ${endpoint}[${index}].${key}.`)
       }
+      result[key] = fieldValue
     }
     for (const field of arrayFields) {
-      const fieldValue = entry[String(field)]
+      const key = String(field)
+      const fieldValue = entry[key]
       if (!Array.isArray(fieldValue) || !fieldValue.every((item) => typeof item === 'string')) {
-        throw new Error(`Contrato inválido en ${endpoint}[${index}].${String(field)}.`)
+        throw new Error(`Contrato inválido en ${endpoint}[${index}].${key}.`)
       }
+      result[key] = [...fieldValue]
     }
-    return entry as T
+    return result as unknown as T
   })
 }
 
