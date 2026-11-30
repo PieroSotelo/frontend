@@ -2,13 +2,17 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getProducts, getSaleOrders, getWarehouses } from '../../shared/api/clientApi'
-import { getPersonAnalytics } from '../../features/customers/services/personAnalyticsService'
+import { getPersonAnalytics } from '../../features/customers'
 import {
   getProductAnalytics,
   getProductSalesSummary,
-} from '../../features/products/services/productAnalyticsService'
-import { getSupplierAnalytics } from '../../features/suppliers/services/supplierAnalyticsService'
-import { useDashboardData } from './useDashboardData'
+} from '../../features/products'
+import { getSupplierAnalytics } from '../../features/suppliers'
+import {
+  getDashboardResourceError,
+  isDashboardResourceLoading,
+  useDashboardData,
+} from './useDashboardData'
 import {
   getMovementAnalytics,
   getSalesAnalytics,
@@ -25,14 +29,14 @@ vi.mock('../dashboardAnalyticsService', () => ({
   getSalesAnalytics: vi.fn(),
   getStockAnalytics: vi.fn(),
 }))
-vi.mock('../../features/customers/services/personAnalyticsService', () => ({
+vi.mock('../../features/customers', () => ({
   getPersonAnalytics: vi.fn(),
 }))
-vi.mock('../../features/products/services/productAnalyticsService', () => ({
+vi.mock('../../features/products', () => ({
   getProductAnalytics: vi.fn(),
   getProductSalesSummary: vi.fn(),
 }))
-vi.mock('../../features/suppliers/services/supplierAnalyticsService', () => ({
+vi.mock('../../features/suppliers', () => ({
   getSupplierAnalytics: vi.fn(),
 }))
 
@@ -82,8 +86,10 @@ describe('useDashboardData', () => {
     })
     await waitFor(() => expect(result.current.dashboardData.products.data).not.toBeNull())
 
-    expect(result.current.dashboardData.products.loading).toBe(false)
-    expect(result.current.dashboardData.people.loading).toBe(true)
+    expect(result.current.dashboardData.products.status).toBe('success')
+    expect(isDashboardResourceLoading(result.current.dashboardData.products)).toBe(false)
+    expect(result.current.dashboardData.people.status).toBe('loading')
+    expect(isDashboardResourceLoading(result.current.dashboardData.people)).toBe(true)
 
     await act(async () => {
       peopleRequest.resolve({
@@ -125,7 +131,8 @@ describe('useDashboardData', () => {
     const { result } = renderHook(() => useDashboardData())
 
     await waitFor(() => expect(result.current.loading).toBe(false))
-    expect(result.current.dashboardData.products.error).toBeTruthy()
+    expect(result.current.dashboardData.products.status).toBe('error')
+    expect(getDashboardResourceError(result.current.dashboardData.products)).toBeTruthy()
     expect(result.current.dashboardData.people.data?.roles).toHaveLength(1)
   })
 })

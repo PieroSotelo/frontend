@@ -9,7 +9,11 @@ import {
   Warehouse,
 } from 'lucide-react';
 import { formatCurrency, formatDateTime, formatQuantity } from '../shared/utils/formatters';
-import { useDashboardData } from './hooks/useDashboardData';
+import {
+  getDashboardResourceError,
+  isDashboardResourceLoading,
+  useDashboardData,
+} from './hooks/useDashboardData';
 import { summarizeDashboard } from './dashboardMetrics';
 import { getDashboardChartData } from './dashboardChartData';
 import { DashboardCharts } from './DashboardCharts';
@@ -123,8 +127,8 @@ export const HomePage = () => {
     'movementAnalytics',
   ]
   const errors = resourceKeys.flatMap((key) => {
-    const error = dashboardData[key].error
-    return error ? [{ label: moduleLabels[key], error }] : []
+    const error = getDashboardResourceError(dashboardData[key]);
+    return error ? [{ label: moduleLabels[key], error }] : [];
   });
   const recentSales = useMemo(
     () => [...(dashboardData.sales.data ?? [])]
@@ -138,21 +142,21 @@ export const HomePage = () => {
   );
 
   /** @param {keyof DashboardData} resource @param {string | number} value */
-  const metricValue = (resource, value) =>
-    dashboardData[resource].loading && dashboardData[resource].data === null && !dashboardData[resource].error
-      ? '…'
-      : dashboardData[resource].error
-        ? '—'
-        : value;
+  const metricValue = (resource, value) => {
+    const item = dashboardData[resource];
+    if (item.status === 'error') return '—';
+    if (item.status === 'loading' && item.data === null) return '…';
+    return value;
+  };
   /** @param {keyof DashboardData} resource @param {string} detail */
-  const metricDetail = (resource, detail) =>
-    dashboardData[resource].error
-      ? 'No disponible'
-      : dashboardData[resource].loading && dashboardData[resource].data === null
-        ? 'Cargando datos…'
-        : detail;
+  const metricDetail = (resource, detail) => {
+    const item = dashboardData[resource];
+    if (item.status === 'error') return 'No disponible';
+    if (item.status === 'loading' && item.data === null) return 'Cargando datos…';
+    return detail;
+  };
 
-  const stockCount = dashboardData.stockAnalytics.error
+  const stockCount = dashboardData.stockAnalytics.status === 'error'
     ? '—'
     : formatQuantity(metrics.stockUnits);
 
@@ -247,11 +251,11 @@ export const HomePage = () => {
             <h2 className="text-sm font-bold text-gray-900">Ventas recientes</h2>
             <p className="mt-1 text-[11px] text-gray-500">Últimos pedidos recibidos del sistema</p>
           </div>
-          {dashboardData.sales.error ? (
+          {dashboardData.sales.status === 'error' ? (
             <p className="rounded-lg bg-gray-50 p-4 text-xs text-gray-500">
               No se pudieron cargar las ventas recientes.
             </p>
-          ) : dashboardData.sales.loading && recentSales.length === 0 ? (
+          ) : isDashboardResourceLoading(dashboardData.sales) && recentSales.length === 0 ? (
             <p className="rounded-lg bg-gray-50 p-4 text-xs text-gray-500">Cargando ventas…</p>
           ) : recentSales.length === 0 ? (
             <p className="rounded-lg bg-gray-50 p-4 text-xs text-gray-500">
@@ -284,8 +288,10 @@ export const HomePage = () => {
 
       <footer className="text-right text-[10px] text-gray-500">
         Los indicadores muestran los registros disponibles en los servicios conectados.
-        {dashboardData.products.error || dashboardData.salesAnalytics.error || dashboardData.stockAnalytics.error
-          || dashboardData.movementAnalytics.error
+        {dashboardData.products.status === 'error'
+          || dashboardData.salesAnalytics.status === 'error'
+          || dashboardData.stockAnalytics.status === 'error'
+          || dashboardData.movementAnalytics.status === 'error'
           ? ' Algunos indicadores pueden estar incompletos mientras haya servicios sin respuesta.'
           : ` ${metrics.movementCount} movimientos y ${metrics.saleCount} ventas de los últimos 12 meses considerados.`}
       </footer>

@@ -1,6 +1,7 @@
 import React from 'react'
 import { formatCurrency, formatQuantity } from '../shared/utils/formatters'
 import { getDashboardChartData } from './dashboardChartData'
+import { getDashboardResourceError, isDashboardResourceLoading } from './hooks/useDashboardData'
 
 /**
  * @typedef {import('./dashboardChartData').DashboardChartPoint} DashboardChartPoint
@@ -434,43 +435,43 @@ export const DashboardCharts = ({ dashboardData }) => {
         title="Productos por categoría"
         description="Cantidad de productos en cada categoría registrada."
         items={charts.productCategories}
-        loading={productAnalytics.loading}
-        error={productAnalytics.error}
+        loading={isDashboardResourceLoading(productAnalytics)}
+        error={getDashboardResourceError(productAnalytics)}
       />
       <DashboardLinearChart
         title="Productos en inventario por estado"
         description="Distribución de productos activos e inactivos."
         items={charts.inventoryStatus}
-        loading={productAnalytics.loading}
-        error={productAnalytics.error}
+        loading={isDashboardResourceLoading(productAnalytics)}
+        error={getDashboardResourceError(productAnalytics)}
       />
       <DashboardDonutChart
         title="Personas por rol"
         description="Distribución de personas registradas según su rol."
         items={charts.peopleByRole}
-        loading={peopleAnalytics.loading}
-        error={peopleAnalytics.error}
+        loading={isDashboardResourceLoading(peopleAnalytics)}
+        error={getDashboardResourceError(peopleAnalytics)}
       />
       <DashboardHorizontalBarChart
         title="Proveedores por región"
         description="Regiones con mayor cantidad de proveedores."
         items={charts.suppliersByRegion}
-        loading={supplierAnalytics.loading}
-        error={supplierAnalytics.error}
+        loading={isDashboardResourceLoading(supplierAnalytics)}
+        error={getDashboardResourceError(supplierAnalytics)}
       />
       <DashboardLinearChart
         title="Estado de los almacenes"
         description="Distribución de almacenes activos e inactivos."
         items={charts.warehouseStatus}
-        loading={warehouseStatus.loading}
-        error={warehouseStatus.error}
+        loading={isDashboardResourceLoading(warehouseStatus)}
+        error={getDashboardResourceError(warehouseStatus)}
       />
       <DashboardLineChart
         title="Ventas por mes"
         description="Importe vendido durante los últimos 12 meses."
         items={charts.monthlySales}
-        loading={salesAnalytics.loading}
-        error={salesAnalytics.error}
+        loading={isDashboardResourceLoading(salesAnalytics)}
+        error={getDashboardResourceError(salesAnalytics)}
         currency
         className="xl:col-span-2"
       />
@@ -478,30 +479,30 @@ export const DashboardCharts = ({ dashboardData }) => {
         title="Ventas por método de pago"
         description="Pedidos registrados durante los últimos 12 meses."
         items={charts.paymentMethods}
-        loading={salesAnalytics.loading}
-        error={salesAnalytics.error}
+        loading={isDashboardResourceLoading(salesAnalytics)}
+        error={getDashboardResourceError(salesAnalytics)}
       />
       <DashboardHorizontalBarChart
         title="Ventas por producto"
         description="Productos con mayor importe vendido."
         items={charts.productSalesByProduct}
-        loading={dashboardData.productSales.loading}
-        error={dashboardData.productSales.error}
+        loading={isDashboardResourceLoading(dashboardData.productSales)}
+        error={getDashboardResourceError(dashboardData.productSales)}
         currency
       />
       <DashboardHorizontalBarChart
         title="Unidades en stock por almacén"
         description="Existencias activas agrupadas por almacén."
         items={charts.stockByWarehouse}
-        loading={stockAnalytics.loading || warehouseStatus.loading}
-        error={stockAnalytics.error || warehouseStatus.error}
+        loading={isDashboardResourceLoading(stockAnalytics) || isDashboardResourceLoading(warehouseStatus)}
+        error={getDashboardResourceError(stockAnalytics) || getDashboardResourceError(warehouseStatus)}
       />
       <DashboardHorizontalBarChart
         title="Unidades por movimiento"
         description="Unidades registradas en entradas y salidas de inventario."
         items={charts.movementsByType}
-        loading={movementAnalytics.loading}
-        error={movementAnalytics.error}
+        loading={isDashboardResourceLoading(movementAnalytics)}
+        error={getDashboardResourceError(movementAnalytics)}
       />
     </section>
   )

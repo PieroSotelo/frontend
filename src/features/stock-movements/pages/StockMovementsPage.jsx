@@ -1,6 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowDownToLine, ArrowUpFromLine, Eye, Search, X } from 'lucide-react';
 import { useStockMovements } from '../hooks/useStockMovements';
+import {
+  isStockMovementEntry,
+  STOCK_MOVEMENT_TYPE_LABELS,
+} from '../../../shared/constants/domain';
 import { formatDateTime } from '../../../shared/utils/formatters';
 import { useAccessibleDialog } from '../../../shared/hooks/useAccessibleDialog';
 import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
@@ -20,9 +24,8 @@ const getId = (record) => record?.id ?? record?._id ?? '';
 const getPersonName = (person) => [person?.name, person?.lastName || person?.last_name].filter(Boolean).join(' ') || `ID: ${getId(person)}`;
 /** @param {Product | undefined} product */
 const getProductName = (product) => product?.name || `ID: ${getId(product)}`;
-const movementTypeLabels = /** @type {Record<string, string>} */ ({ E: 'Entrada', IN: 'Entrada', S: 'Salida', OUT: 'Salida' });
 /** @param {string | null | undefined} type */
-const getMovementTypeLabel = (type) => movementTypeLabels[type ?? ''] || type || '—';
+const getMovementTypeLabel = (type) => STOCK_MOVEMENT_TYPE_LABELS[type ?? ''] || type || '—';
 
 export const StockMovementsPage = () => {
   const { movements, people, products, warehouses, loading, error, loadData } = useStockMovements();
@@ -100,7 +103,7 @@ export const StockMovementsPage = () => {
                       </tr>
                     )
                     : pageMovements.map((movement) => {
-                      const isEntry = ['E', 'IN'].includes(movement.movementType ?? '');
+                      const isEntry = isStockMovementEntry(movement.movementType);
                       return <tr key={movement.id} className="hover:bg-gray-50">
                         <td className="px-3 py-3 font-semibold text-gray-500">{movement.id}</td>
                         <td className="px-3 py-3"><span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${isEntry ? movementStatusClasses.entry : movementStatusClasses.exit}`}>{isEntry ? <ArrowDownToLine size={12} /> : <ArrowUpFromLine size={12} />}{getMovementTypeLabel(movement.movementType)}</span></td>

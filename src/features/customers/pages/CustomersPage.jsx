@@ -125,9 +125,12 @@ export const CustomersPage = () => {
   /** @param {Person} person */
   const handleStateChange = async (person) => {
     const isActive = person.state === ACTIVE_STATE;
-    if (isActive && !window.confirm('¿Estás seguro de que deseas desactivar esta persona?')) return;
+    const fullName = [person.name, person.last_name || person.lastName].filter(Boolean).join(' ').trim();
+    const personLabel = fullName || person.document_number || person.documentNumber || person.email || 'esta persona';
+    if (isActive && !window.confirm(`¿Estás seguro de que deseas desactivar a ${personLabel}?`)) return;
 
     setActionError('');
+    setSuccessMessage('');
     try {
       if (isActive) {
         const id = person.id ?? person._id;
@@ -138,8 +141,13 @@ export const CustomersPage = () => {
         if (id === undefined) throw new Error('No se puede reactivar una persona sin identificador.');
         await restorePerson(id);
       }
-      await refetch();
+      const refreshed = await refetch();
       setAnalyticsRefreshKey((key) => key + 1);
+      setSuccessMessage(
+        refreshed
+          ? `Persona ${isActive ? 'desactivada' : 'reactivada'} correctamente.`
+          : 'La operación se completó, pero no se pudo actualizar la lista. Reintenta la carga.',
+      );
     } catch (error) {
       console.error('Error al cambiar el estado de la persona:', error);
       setActionError(getApiErrorMessage(error));

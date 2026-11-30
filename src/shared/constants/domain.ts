@@ -68,3 +68,33 @@ export const PAYMENT_METHODS = [
 ] as const
 
 export const MAX_SALE_ITEMS = 5
+
+export const STOCK_MOVEMENT_TYPE = {
+  ENTRY_ES: 'E',
+  ENTRY_EN: 'IN',
+  EXIT_ES: 'S',
+  EXIT_EN: 'OUT',
+} as const
+
+export const STOCK_MOVEMENT_ENTRY_TYPES: readonly string[] = [
+  STOCK_MOVEMENT_TYPE.ENTRY_ES,
+  STOCK_MOVEMENT_TYPE.ENTRY_EN,
+]
+
+export const STOCK_MOVEMENT_EXIT_TYPES: readonly string[] = [
+  STOCK_MOVEMENT_TYPE.EXIT_ES,
+  STOCK_MOVEMENT_TYPE.EXIT_EN,
+]
+
+export const STOCK_MOVEMENT_TYPE_LABELS: Record<string, string> = {
+  [STOCK_MOVEMENT_TYPE.ENTRY_ES]: 'Entrada',
+  [STOCK_MOVEMENT_TYPE.ENTRY_EN]: 'Entrada',
+  [STOCK_MOVEMENT_TYPE.EXIT_ES]: 'Salida',
+  [STOCK_MOVEMENT_TYPE.EXIT_EN]: 'Salida',
+}
+
+export const isStockMovementEntry = (type: string | null | undefined): boolean =>
+  typeof type === 'string' && STOCK_MOVEMENT_ENTRY_TYPES.includes(type)
+
+export const isStockMovementExit = (type: string | null | undefined): boolean =>
+  typeof type === 'string' && STOCK_MOVEMENT_EXIT_TYPES.includes(type)

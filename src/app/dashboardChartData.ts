@@ -1,4 +1,10 @@
-import { ACTIVE_STATE, INACTIVE_STATE, PERSON_ROLE } from '../shared/constants/domain'
+import {
+  ACTIVE_STATE,
+  INACTIVE_STATE,
+  isStockMovementEntry,
+  isStockMovementExit,
+  PERSON_ROLE,
+} from '../shared/constants/domain'
 import type { DashboardData } from './hooks/useDashboardData'
 
 export interface DashboardChartPoint {
@@ -144,9 +150,9 @@ export const getDashboardChartData = (data: DashboardData) => {
 
   const movementsByType = (data.movementAnalytics.data ?? [])
     .map(({ movement_type: type, total_quantity: value }) => ({
-      label: type === 'E' || type === 'IN'
+      label: isStockMovementEntry(type)
         ? 'Entradas'
-        : type === 'S' || type === 'OUT'
+        : isStockMovementExit(type)
           ? 'Salidas'
           : `Otro (${type})`,
       value,

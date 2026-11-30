@@ -11,6 +11,10 @@ import {
   loadDashboardStockAnalytics,
   loadDashboardSuppliers,
   loadDashboardWarehouses,
+  type PersonAnalytics,
+  type ProductAnalytics,
+  type ProductSalesSummary,
+  type SupplierAnalytics,
 } from '../services/dashboardService'
 import type {
   MovementTypeSummary,
@@ -18,22 +22,22 @@ import type {
   StockWarehouseSummary,
 } from '../dashboardAnalyticsService'
 import type {
-  ProductAnalytics,
-  ProductSalesSummary,
-} from '../../features/products/services/productAnalyticsService'
-import type { PersonAnalytics } from '../../features/customers/services/personAnalyticsService'
-import type { SupplierAnalytics } from '../../features/suppliers/services/supplierAnalyticsService'
-import type {
   Product,
   SaleOrder,
   Warehouse,
 } from '../../shared/types/api'
 
 export type DashboardResource<T> =
-  | { status: 'idle'; data: null; error: null; loading: false }
-  | { status: 'loading'; data: T | null; error: null; loading: true }
-  | { status?: 'success'; data: T; error: null; loading: false }
-  | { status: 'error'; data: null; error: string; loading: false }
+  | { status: 'idle'; data: null }
+  | { status: 'loading'; data: T | null }
+  | { status: 'success'; data: T }
+  | { status: 'error'; data: null; error: string }
+
+export const isDashboardResourceLoading = (resource: DashboardResource<unknown>): boolean =>
+  resource.status === 'loading'
+
+export const getDashboardResourceError = (resource: DashboardResource<unknown>): string | null =>
+  resource.status === 'error' ? resource.error : null
 
 export type DashboardData = {
   products: DashboardResource<ProductAnalytics>
@@ -48,41 +52,42 @@ export type DashboardData = {
   movementAnalytics: DashboardResource<MovementTypeSummary[]>
 }
 
-const emptyResource = <T,>(): DashboardResource<T> =>
-  ({ status: 'idle', data: null, error: null, loading: false })
+const initialResource = <T,>(): DashboardResource<T> =>
+  ({ status: 'loading', data: null })
 
-const emptyDashboardData = (): DashboardData => ({
-  products: emptyResource(),
-  productCatalog: emptyResource(),
-  productSales: emptyResource(),
-  people: emptyResource(),
-  suppliers: emptyResource(),
-  warehouses: emptyResource(),
-  sales: emptyResource(),
-  salesAnalytics: emptyResource(),
-  stockAnalytics: emptyResource(),
-  movementAnalytics: emptyResource(),
+const initialDashboardData = (): DashboardData => ({
+  products: initialResource(),
+  productCatalog: initialResource(),
+  productSales: initialResource(),
+  people: initialResource(),
+  suppliers: initialResource(),
+  warehouses: initialResource(),
+  sales: initialResource(),
+  salesAnalytics: initialResource(),
+  stockAnalytics: initialResource(),
+  movementAnalytics: initialResource(),
 })
 
 export const useDashboardData = () => {
-  const [dashboardData, setDashboardData] = useState<DashboardData>(emptyDashboardData)
-  const [loading, setLoading] = useState(true)
+  const [dashboardData, setDashboardData] = useState<DashboardData>(initialDashboardData)
   const requestId = useRef(0)
+  const loading = (Object.values(dashboardData) as Array<DashboardResource<unknown>>).some(
+    (resource) => isDashboardResourceLoading(resource),
+  )
 
   const refresh = useCallback(async () => {
     const currentRequestId = ++requestId.current
-    setLoading(true)
     setDashboardData((current) => ({
-      products: { status: 'loading', data: current.products.data, error: null, loading: true },
-      productCatalog: { status: 'loading', data: current.productCatalog.data, error: null, loading: true },
-      productSales: { status: 'loading', data: current.productSales.data, error: null, loading: true },
-      people: { status: 'loading', data: current.people.data, error: null, loading: true },
-      suppliers: { status: 'loading', data: current.suppliers.data, error: null, loading: true },
-      warehouses: { status: 'loading', data: current.warehouses.data, error: null, loading: true },
-      sales: { status: 'loading', data: current.sales.data, error: null, loading: true },
-      salesAnalytics: { status: 'loading', data: current.salesAnalytics.data, error: null, loading: true },
-      stockAnalytics: { status: 'loading', data: current.stockAnalytics.data, error: null, loading: true },
-      movementAnalytics: { status: 'loading', data: current.movementAnalytics.data, error: null, loading: true },
+      products: { status: 'loading', data: current.products.data },
+      productCatalog: { status: 'loading', data: current.productCatalog.data },
+      productSales: { status: 'loading', data: current.productSales.data },
+      people: { status: 'loading', data: current.people.data },
+      suppliers: { status: 'loading', data: current.suppliers.data },
+      warehouses: { status: 'loading', data: current.warehouses.data },
+      sales: { status: 'loading', data: current.sales.data },
+      salesAnalytics: { status: 'loading', data: current.salesAnalytics.data },
+      stockAnalytics: { status: 'loading', data: current.stockAnalytics.data },
+      movementAnalytics: { status: 'loading', data: current.movementAnalytics.data },
     }))
 
     const loadResource = async <K extends keyof DashboardData>(
@@ -96,7 +101,7 @@ export const useDashboardData = () => {
         if (currentRequestId !== requestId.current) return
         setDashboardData((current) => ({
           ...current,
-          [key]: { status: 'success', data, error: null, loading: false },
+          [key]: { status: 'success', data },
         }))
       } catch (error) {
         if (currentRequestId !== requestId.current) return
@@ -107,7 +112,6 @@ export const useDashboardData = () => {
             status: 'error',
             data: null,
             error: getApiErrorMessage(error, fallback),
-            loading: false,
           },
         }))
       }
@@ -127,7 +131,6 @@ export const useDashboardData = () => {
     ]
 
     await Promise.all(requests)
-    if (currentRequestId === requestId.current) setLoading(false)
   }, [])
 
   useEffect(() => {

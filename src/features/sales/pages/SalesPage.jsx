@@ -39,6 +39,7 @@ import {
 /** @typedef {import('../../../shared/types/api').SaleOrder} SaleOrder */
 /** @typedef {{clientId: string; productId: string; quantity: string}} SaleDraftItem */
 /** @typedef {{personId: string; warehouseId: string; deliveryType: string; paymentMethod: string; notes: string; items: SaleDraftItem[]}} SaleDraft */
+/** @typedef {{ status: 'idle' } | { status: 'saving' } | { status: 'error'; message: string }} SaleOperationState */
 
 const deliveryLabels = DELIVERY_TYPE_LABELS;
 const paymentLabels = PAYMENT_METHOD_LABELS;
@@ -63,9 +64,9 @@ export const SalesPage = () => {
     notes: '',
     items: [createSaleItem(`${itemIdPrefix}-0`)],
   }));
-  const [operationStatus, setOperationStatus] = useState(/** @type {'idle' | 'saving' | 'error'} */ ('idle'));
-  const saving = operationStatus === 'saving';
-  const [formError, setFormError] = useState('');
+  const [operationState, setOperationState] = useState(/** @type {SaleOperationState} */ ({ status: 'idle' }));
+  const saving = operationState.status === 'saving';
+  const formError = operationState.status === 'error' ? operationState.message : '';
   const [fieldErrors, setFieldErrors] = useState(/** @type {Record<string, string>} */ ({}));
   const [notice, setNotice] = useState('');
   const savingRef = useRef(false);
@@ -105,9 +106,8 @@ export const SalesPage = () => {
       notes: '',
       items: [createSaleItem(`${itemIdPrefix}-0`)],
     });
-    setFormError('');
     setFieldErrors({});
-    setOperationStatus('idle');
+    setOperationState({ status: 'idle' });
   };
 
   /**
@@ -129,10 +129,10 @@ export const SalesPage = () => {
 
   const addItem = () => {
     if (form.items.length >= MAX_SALE_ITEMS) {
-      setFormError(`Máximo ${MAX_SALE_ITEMS} productos por venta.`);
+      setOperationState({ status: 'error', message: `Máximo ${MAX_SALE_ITEMS} productos por venta.` });
       return;
     }
-    setFormError('');
+    setOperationState((current) => (current.status === 'error' ? { status: 'idle' } : current));
     const clientId = `${itemIdPrefix}-${nextItemId}`;
     setNextItemId((current) => current + 1);
     setForm((current) => ({ ...current, items: [...current.items, createEmptySaleItem(clientId)] }));
@@ -142,23 +142,21 @@ export const SalesPage = () => {
   const submitSale = async (event) => {
     event.preventDefault();
     if (savingRef.current) return;
-    setFormError('');
     setNotice('');
     const validation = validateSaleDraft(form);
     setFieldErrors(validation.errors);
     if (!validation.valid) {
-      setFormError(validation.formError);
+      setOperationState({ status: 'error', message: validation.formError });
       return;
     }
 
     savingRef.current = true;
-    setOperationStatus('saving');
+    setOperationState({ status: 'saving' });
     try {
       const payload = buildSaleOrderPayload(form, productsById);
       const result = await registerSale(payload);
       if (!result.ok) {
-        setOperationStatus('error');
-        setFormError(result.message);
+        setOperationState({ status: 'error', message: result.message });
         return;
       }
 
@@ -171,7 +169,7 @@ export const SalesPage = () => {
       );
     } finally {
       savingRef.current = false;
-      setOperationStatus((current) => (current === 'saving' ? 'idle' : current));
+      setOperationState((current) => (current.status === 'saving' ? { status: 'idle' } : current));
     }
   };
 

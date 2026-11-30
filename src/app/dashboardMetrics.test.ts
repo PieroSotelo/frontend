@@ -4,6 +4,7 @@ import type { DashboardData } from './hooks/useDashboardData'
 
 const createDashboardData = (): DashboardData => ({
   products: {
+    status: 'success',
     data: {
       categories: [{ category_name: 'Fertilizantes', product_count: 2, average_unit_price: 10 }],
       suppliers: [],
@@ -14,20 +15,17 @@ const createDashboardData = (): DashboardData => ({
       ],
       expiration: [],
     },
-    error: null,
-    loading: false,
   },
   productCatalog: {
+    status: 'success',
     data: [],
-    error: null,
-    loading: false,
   },
   productSales: {
+    status: 'success',
     data: [],
-    error: null,
-    loading: false,
   },
   people: {
+    status: 'success',
     data: {
       roles: [{ role: 'ADM', person_count: 2 }, { role: 'CLI', person_count: 2 }],
       locations: [],
@@ -35,10 +33,9 @@ const createDashboardData = (): DashboardData => ({
       contacts: [],
       documents: [],
     },
-    error: null,
-    loading: false,
   },
   suppliers: {
+    status: 'success',
     data: {
       regions: [],
       provinces: [],
@@ -46,20 +43,17 @@ const createDashboardData = (): DashboardData => ({
       contactCoverage: [],
       completeness: [{ profile_status: 'completo', supplier_count: 1 }],
     },
-    error: null,
-    loading: false,
   },
   warehouses: {
+    status: 'success',
     data: [{ state: 'I' }],
-    error: null,
-    loading: false,
   },
   sales: {
+    status: 'success',
     data: [{ total: 25.5 }, { total: 10 }],
-    error: null,
-    loading: false,
   },
   salesAnalytics: {
+    status: 'success',
     data: {
       monthly: [
         { period: '2026-01', order_count: 2, sales_total: 25.5 },
@@ -67,22 +61,18 @@ const createDashboardData = (): DashboardData => ({
       ],
       paymentMethods: [],
     },
-    error: null,
-    loading: false,
   },
   stockAnalytics: {
+    status: 'success',
     data: [{ warehouse_id: 'one', product_count: 4, total_quantity: 25 }],
-    error: null,
-    loading: false,
   },
   movementAnalytics: {
+    status: 'success',
     data: [
       { movement_type: 'E', movement_count: 1, total_quantity: 4 },
       { movement_type: 'OUT', movement_count: 1, total_quantity: 3 },
       { movement_type: 'unknown', movement_count: 1, total_quantity: 1 },
     ],
-    error: null,
-    loading: false,
   },
 })
 
@@ -108,10 +98,13 @@ describe('summarizeDashboard', () => {
 
   it('does not count missing or non-finite quantities in analytics summaries', () => {
     const data = createDashboardData()
-    data.stockAnalytics.data = [
-      { warehouse_id: 'one', product_count: 2, total_quantity: Number.NaN },
-      { warehouse_id: 'two', product_count: 3, total_quantity: 20 },
-    ]
+    data.stockAnalytics = {
+      status: 'success',
+      data: [
+        { warehouse_id: 'one', product_count: 2, total_quantity: Number.NaN },
+        { warehouse_id: 'two', product_count: 3, total_quantity: 20 },
+      ],
+    }
 
     expect(summarizeDashboard(data).stockUnits).toBe(20)
     expect(summarizeDashboard(data).inventoryProducts).toBe(5)

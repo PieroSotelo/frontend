@@ -4,6 +4,7 @@ import type { DashboardData } from './hooks/useDashboardData'
 
 const createDashboardData = (): DashboardData => ({
   products: {
+    status: 'success',
     data: {
       categories: [
         { category_name: 'Fungicidas', product_count: 3, average_unit_price: 10 },
@@ -17,15 +18,13 @@ const createDashboardData = (): DashboardData => ({
       ],
       expiration: [],
     },
-    error: null,
-    loading: false,
   },
   productCatalog: {
+    status: 'success',
     data: [{ id: 'p-1', name: 'Fertilizante premium' }],
-    error: null,
-    loading: false,
   },
   productSales: {
+    status: 'success',
     data: [{
       product_id: 'p-1',
       order_count: 2,
@@ -34,10 +33,9 @@ const createDashboardData = (): DashboardData => ({
       first_sale_date: null,
       last_sale_date: null,
     }],
-    error: null,
-    loading: false,
   },
   people: {
+    status: 'success',
     data: {
       roles: [{ role: 'CLI', person_count: 7 }, { role: 'ADM', person_count: 1 }],
       locations: [],
@@ -45,10 +43,9 @@ const createDashboardData = (): DashboardData => ({
       contacts: [],
       documents: [],
     },
-    error: null,
-    loading: false,
   },
   suppliers: {
+    status: 'success',
     data: {
       regions: [{ region: 'Lima', supplier_count: 4 }, { region: 'Ica', supplier_count: 2 }],
       provinces: [],
@@ -56,23 +53,20 @@ const createDashboardData = (): DashboardData => ({
       contactCoverage: [],
       completeness: [],
     },
-    error: null,
-    loading: false,
   },
   warehouses: {
+    status: 'success',
     data: [
       { id: 1, name: 'Almacén Central', state: 'A' },
       { id: 2, name: 'Almacén Norte', state: 'I' },
     ],
-    error: null,
-    loading: false,
   },
   sales: {
+    status: 'success',
     data: [],
-    error: null,
-    loading: false,
   },
   salesAnalytics: {
+    status: 'success',
     data: {
       monthly: [
         { period: '2026-02', order_count: 2, sales_total: 60 },
@@ -83,24 +77,20 @@ const createDashboardData = (): DashboardData => ({
         { payment_method: 'YA', order_count: 3, sales_total: 50 },
       ],
     },
-    error: null,
-    loading: false,
   },
   stockAnalytics: {
+    status: 'success',
     data: [
       { warehouse_id: '1', product_count: 3, total_quantity: 20 },
       { warehouse_id: '2', product_count: 2, total_quantity: 8 },
     ],
-    error: null,
-    loading: false,
   },
   movementAnalytics: {
+    status: 'success',
     data: [
       { movement_type: 'E', movement_count: 2, total_quantity: 10 },
       { movement_type: 'S', movement_count: 1, total_quantity: 4 },
     ],
-    error: null,
-    loading: false,
   },
 })
 
@@ -159,8 +149,10 @@ describe('getDashboardChartData', () => {
 
   it('keeps empty warehouse states visible and ignores unknown payment methods safely', () => {
     const data = createDashboardData()
-    data.warehouses.data = []
-    data.salesAnalytics.data!.paymentMethods = [{ payment_method: 'XX', order_count: 1, sales_total: 10 }]
+    data.warehouses = { status: 'success', data: [] }
+    if (data.salesAnalytics.status === 'success') {
+      data.salesAnalytics.data.paymentMethods = [{ payment_method: 'XX', order_count: 1, sales_total: 10 }]
+    }
 
     const charts = getDashboardChartData(data)
     expect(charts.warehouseStatus).toEqual([
