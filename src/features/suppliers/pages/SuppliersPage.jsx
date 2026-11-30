@@ -8,6 +8,9 @@ import { ACTIVE_STATE } from '../../../shared/constants/domain';
 import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
 import { PaginationControls } from '../../../shared/components/PaginationControls';
 import {
+  activateActionButtonClass,
+  deactivateActionButtonClass,
+  editActionButtonClass,
   entityStatusClasses,
   filterInputWithIconClass,
   filterSelectClass,
@@ -271,17 +274,13 @@ export const SuppliersPage = () => {
                         <div className="flex items-center justify-center gap-1.5">
                           <button
                             onClick={() => handleOpenEdit(item)}
-                            className="px-2.5 py-1 bg-[#facc15] hover:bg-[#eab308] text-gray-900 font-bold text-[10px] rounded transition-colors"
+                            className={editActionButtonClass}
                           >
                             Editar
                           </button>
                           <button
                             onClick={() => handleDeleteOrToggle(item)}
-                            className={`px-2.5 py-1 font-bold text-[10px] text-white rounded transition-colors ${
-                              isActive
-                                ? 'bg-[#ef4444] hover:bg-[#dc2626]'
-                                : 'bg-[#22c55e] hover:bg-[#16a34a]'
-                            }`}
+                            className={isActive ? deactivateActionButtonClass : activateActionButtonClass}
                           >
                             {isActive ? 'Eliminar' : 'Reactivar'}
                           </button>

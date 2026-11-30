@@ -9,6 +9,9 @@ import { ACTIVE_STATE, INACTIVE_STATE } from '../../../shared/constants/domain';
 import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
 import { PaginationControls } from '../../../shared/components/PaginationControls';
 import {
+  activateActionButtonClass,
+  deactivateActionButtonClass,
+  editActionButtonClass,
   entityStatusClasses,
   filterInputWithIconClass,
   filterSelectClass,
@@ -316,16 +319,14 @@ export const CustomersPage = () => {
                           {isActive && (
                             <button
                               onClick={() => openEdit(person)}
-                              className="rounded bg-[#facc15] px-2.5 py-1 text-[10px] font-bold text-gray-900 transition-colors hover:bg-[#eab308]"
+                              className={editActionButtonClass}
                             >
                               Editar
                             </button>
                           )}
                           <button
                             onClick={() => handleStateChange(person)}
-                            className={`rounded px-2.5 py-1 text-[10px] font-bold text-white transition-colors ${
-                              isActive ? 'bg-[#ef4444] hover:bg-[#dc2626]' : 'bg-[#22c55e] hover:bg-[#16a34a]'
-                            }`}
+                            className={isActive ? deactivateActionButtonClass : activateActionButtonClass}
                           >
                             {isActive ? 'Desactivar' : 'Reactivar'}
                           </button>

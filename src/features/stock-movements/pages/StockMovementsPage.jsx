@@ -89,7 +89,16 @@ export const StockMovementsPage = () => {
             <tbody className="divide-y divide-gray-100">
               {loading ? <tr><td colSpan={9} className="py-8 text-center text-gray-400">Cargando movimientos...</td></tr>
                 : error ? <tr><td colSpan={9} className="py-8 text-center text-red-600">{error}</td></tr>
-                  : filteredMovements.length === 0 ? <tr><td colSpan={9} className="py-8 text-center text-gray-400">No se encontraron movimientos de stock.</td></tr>
+                  : filteredMovements.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} className="py-8 text-center text-gray-400">
+                          {movements.length === 0 ? 'Aún no hay movimientos de stock.' : 'No hay movimientos que coincidan con la búsqueda.'}
+                          {movements.length > 0 && search.trim() && (
+                            <button type="button" onClick={() => setSearch('')} className="ml-2 font-bold underline">Limpiar búsqueda</button>
+                          )}
+                        </td>
+                      </tr>
+                    )
                     : pageMovements.map((movement) => {
                       const isEntry = ['E', 'IN'].includes(movement.movementType ?? '');
                       return <tr key={movement.id} className="hover:bg-gray-50">

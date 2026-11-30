@@ -5,7 +5,7 @@ describe('getViewFromPath', () => {
   it('resolves every dashboard route and ignores trailing slashes', () => {
     expect(getViewFromPath('/')).toBe('home')
     expect(getViewFromPath('/productos/')).toBe('products')
-    expect(getViewFromPath('/movimientos-stock')).toBe('stock_movement')
+    expect(getViewFromPath('/movimientos-stock')).toBe('stockMovements')
   })
 
   it('returns null for paths that do not belong to the application', () => {

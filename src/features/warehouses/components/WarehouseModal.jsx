@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
 import { useAccessibleDialog } from '../../../shared/hooks/useAccessibleDialog';
@@ -37,6 +37,16 @@ export const WarehouseModal = ({ isOpen, onClose, onSave, warehouseToEdit }) => 
   const [submitError, setSubmitError] = useState('');
   const savingRef = useRef(false);
   const dialogRef = useAccessibleDialog(isOpen, onClose);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setFormData(createInitialFormState(warehouseToEdit));
+    setErrors({});
+    setTouched({});
+    setSubmitError('');
+    setSaving(false);
+    savingRef.current = false;
+  }, [isOpen, warehouseToEdit]);
 
   /** @param {WarehouseFormField} name @param {string} value */
   const validateField = (name, value) => {
@@ -133,7 +143,7 @@ export const WarehouseModal = ({ isOpen, onClose, onSave, warehouseToEdit }) => 
         aria-modal="true"
         aria-labelledby="warehouse-modal-title"
         tabIndex={-1}
-        className="w-full max-w-xl overflow-hidden rounded-xl border border-gray-100 bg-white shadow-2xl"
+        className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-xl border border-gray-100 bg-white shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
           <h2 id="warehouse-modal-title" className="text-base font-bold text-gray-800">

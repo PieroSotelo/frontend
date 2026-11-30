@@ -160,7 +160,7 @@ export const SupplierModal = ({ isOpen, onClose, onSave, supplierToEdit }) => {
         aria-modal="true"
         aria-labelledby="supplier-modal-title"
         tabIndex={-1}
-        className="bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden border border-gray-100"
+        className="max-h-[92vh] overflow-y-auto bg-white rounded-xl shadow-2xl w-full max-w-2xl border border-gray-100"
       >
         <div className="flex justify-between items-center px-6 py-4 border-b border-gray-100">
           <h2 id="supplier-modal-title" className="text-base font-bold text-gray-800">
@@ -197,13 +197,14 @@ export const SupplierModal = ({ isOpen, onClose, onSave, supplierToEdit }) => {
               )}
             </div>
             <div>
-              <label htmlFor="supplier-ruc" className="block text-xs font-bold text-gray-700 mb-1">RUC</label>
+              <label htmlFor="supplier-ruc" className="block text-xs font-bold text-gray-700 mb-1">RUC *</label>
               <input
                 id="supplier-ruc"
                 type="text"
                 name="ruc"
                 inputMode="numeric"
                 maxLength={11}
+                required
                 value={formData.ruc}
                 onChange={handleChange}
                 aria-invalid={Boolean(touched.ruc && errors.ruc)}
@@ -220,13 +221,14 @@ export const SupplierModal = ({ isOpen, onClose, onSave, supplierToEdit }) => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="supplier-phone" className="block text-xs font-bold text-gray-700 mb-1">Teléfono</label>
+              <label htmlFor="supplier-phone" className="block text-xs font-bold text-gray-700 mb-1">Teléfono *</label>
               <input
                 id="supplier-phone"
                 type="tel"
                 name="phone"
                 inputMode="numeric"
                 maxLength={9}
+                required
                 value={formData.phone}
                 onChange={handleChange}
                 aria-invalid={Boolean(touched.phone && errors.phone)}

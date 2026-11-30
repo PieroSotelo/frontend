@@ -6,7 +6,7 @@ export const appRoutes = {
   warehouses: '/almacenes',
   sales: '/ventas',
   stock: '/stock',
-  stock_movement: '/movimientos-stock',
+  stockMovements: '/movimientos-stock',
 } as const
 
 export type AppView = keyof typeof appRoutes

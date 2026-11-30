@@ -7,6 +7,9 @@ import { useWarehouses } from '../hooks/useWarehouses';
 import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
 import { PaginationControls } from '../../../shared/components/PaginationControls';
 import {
+  activateActionButtonClass,
+  deactivateActionButtonClass,
+  editActionButtonClass,
   entityStatusClasses,
   filterInputWithIconClass,
   filterSelectClass,
@@ -247,14 +250,14 @@ export const WarehousesPage = () => {
                           <button
                             type="button"
                             onClick={() => handleOpenEdit(warehouse)}
-                            className="rounded bg-[#facc15] px-2.5 py-1 text-[10px] font-bold text-gray-900 transition-colors hover:bg-[#eab308]"
+                            className={editActionButtonClass}
                           >
                             Editar
                           </button>
                           <button
                             type="button"
                             onClick={() => void handleDeleteOrToggle(warehouse)}
-                            className={`rounded border px-2 py-1 font-bold ${isActive ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100' : 'border-green-200 bg-green-50 text-green-700 hover:bg-green-100'}`}
+                            className={isActive ? deactivateActionButtonClass : activateActionButtonClass}
                           >
                             {isActive ? 'Desactivar' : 'Reactivar'}
                           </button>

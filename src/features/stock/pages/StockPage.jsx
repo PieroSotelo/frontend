@@ -99,7 +99,16 @@ export const StockPage = () => {
             <tbody className="divide-y divide-gray-100">
               {loading ? <tr><td colSpan={7} className="py-8 text-center text-gray-400">Cargando stock...</td></tr>
                 : error ? <tr><td colSpan={7} className="py-8 text-center text-red-600">{error}</td></tr>
-                  : filteredStocks.length === 0 ? <tr><td colSpan={7} className="py-8 text-center text-gray-400">No hay registros de stock.</td></tr>
+                  : filteredStocks.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="py-8 text-center text-gray-400">
+                          {stocks.length === 0 ? 'Aún no hay registros de stock.' : 'No hay stock que coincida con los filtros.'}
+                          {stocks.length > 0 && (search.trim() || statusFilter !== 'all') && (
+                            <button type="button" onClick={() => { setSearch(''); setStatusFilter('all'); }} className="ml-2 font-bold underline">Limpiar filtros</button>
+                          )}
+                        </td>
+                      </tr>
+                    )
                     : pageStocks.map((stock) => {
                       const status = getStatus(stock.status);
                       return <tr key={stock.id} className="hover:bg-gray-50">

@@ -60,4 +60,32 @@ describe('WarehouseModal', () => {
       ubigeoCode: '150101',
     })
   })
+
+  it('resynchronizes the form when a different warehouse is opened for editing', () => {
+    const onClose = vi.fn()
+    const onSave = vi.fn()
+    const { rerender } = render(
+      <WarehouseModal
+        isOpen
+        onClose={onClose}
+        onSave={onSave}
+        warehouseToEdit={{ id: 1, name: 'Almacén Uno', address: 'Av. Uno 123', ubigeoCode: '150101' }}
+      />,
+    )
+
+    expect(/** @type {HTMLInputElement} */ (screen.getByLabelText('Nombre del almacén *')).value).toBe('Almacén Uno')
+
+    rerender(
+      <WarehouseModal
+        isOpen
+        onClose={onClose}
+        onSave={onSave}
+        warehouseToEdit={{ id: 2, name: 'Almacén Dos', address: 'Av. Dos 456', ubigeoCode: '150102' }}
+      />,
+    )
+
+    expect(/** @type {HTMLInputElement} */ (screen.getByLabelText('Nombre del almacén *')).value).toBe('Almacén Dos')
+    expect(/** @type {HTMLInputElement} */ (screen.getByLabelText('Dirección *')).value).toBe('Av. Dos 456')
+    expect(/** @type {HTMLInputElement} */ (screen.getByLabelText('Código Ubigeo *')).value).toBe('150102')
+  })
 })

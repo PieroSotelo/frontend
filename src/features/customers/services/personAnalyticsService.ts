@@ -51,7 +51,7 @@ export interface RoleLocationFilters {
   region?: string
 }
 
-const parseSummaryList = <T>(
+const parseSummaryList = <T extends object>(
   value: unknown,
   endpoint: string,
   fields: Array<keyof T>,
@@ -76,11 +76,11 @@ const parseSummaryList = <T>(
       }
       result[key] = fieldValue
     }
-    return result as unknown as T
+    return result as T
   })
 }
 
-const getSummary = async <T>(path: string, fields: Array<keyof T>): Promise<T[]> => {
+const getSummary = async <T extends object>(path: string, fields: Array<keyof T>): Promise<T[]> => {
   const response = await analyticsApi.get<unknown>(path)
   return parseSummaryList(response.data, `GET ${path}`, fields)
 }

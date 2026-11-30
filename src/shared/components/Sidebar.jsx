@@ -24,7 +24,7 @@ export const Sidebar = ({ activeView, onNavigate }) => {
     { label: 'Proveedores', icon: Truck, view: 'suppliers' },
     { label: 'Almacenes', icon: Warehouse, view: 'warehouses' },
     { label: 'Ventas', icon: TrendingUp, view: 'sales' },
-    { label: 'Movimiento de Stock', icon: ArrowLeftRight, view: 'stock_movement' },
+    { label: 'Movimiento de Stock', icon: ArrowLeftRight, view: 'stockMovements' },
     { label: 'Stock', icon: Boxes, view: 'stock' },
   ];
 

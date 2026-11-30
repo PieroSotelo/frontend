@@ -77,10 +77,13 @@ export const validateProductField = (field: ProductFormField, value: string): st
 
   if (field === 'expirationDate') {
     if (!value) return 'La fecha de vencimiento es obligatoria.'
-    const selectedDate = new Date(`${value}T00:00:00`)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      return 'La fecha de vencimiento debe tener formato válido.'
+    }
+    const selectedDate = new Date(`${value}T00:00:00Z`)
     const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    if (Number.isNaN(selectedDate.getTime()) || selectedDate <= today) {
+    const todayCivil = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+    if (Number.isNaN(selectedDate.getTime()) || value <= todayCivil) {
       return 'La fecha de vencimiento debe ser posterior al día de hoy.'
     }
   }
@@ -120,8 +123,6 @@ export const buildProductPayload = (
     unitPrice: centsToAmount(unitCents),
     quantity: Number.isSafeInteger(stock) && stock >= 0 ? stock : 0,
     state: stock === 0 ? INACTIVE_STATE : ACTIVE_STATE,
-    expirationDate: formData.expirationDate.includes('T')
-      ? formData.expirationDate
-      : `${formData.expirationDate}T00:00:00`,
+    expirationDate: formData.expirationDate,
   }
 }

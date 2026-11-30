@@ -99,7 +99,7 @@ export const ProductModal = ({
         aria-modal="true"
         aria-labelledby="product-modal-title"
         tabIndex={-1}
-        className="bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden border border-gray-100"
+        className="max-h-[92vh] overflow-y-auto bg-white rounded-xl shadow-2xl w-full max-w-2xl border border-gray-100"
       >
         <div className="flex justify-between items-center px-6 py-4 border-b border-gray-100">
           <h2 id="product-modal-title" className="text-base font-bold text-gray-800">

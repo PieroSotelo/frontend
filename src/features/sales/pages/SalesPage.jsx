@@ -1,9 +1,10 @@
 // @ts-check
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Eye, Plus, Printer, Search, X } from 'lucide-react';
 import { useSales } from '../hooks/useSales';
 import {
   ACTIVE_STATE,
+  DELIVERY_TYPES,
   DELIVERY_TYPE_LABELS,
   MAX_SALE_ITEMS,
   PAYMENT_METHOD_LABELS,
@@ -26,10 +27,15 @@ import {
   createEmptySaleItem,
   validateSaleDraft,
 } from '../utils/salesForm';
+import {
+  createSaleLookupMaps,
+  filterSales,
+  getEntityId,
+  getPersonName,
+  getProductName,
+} from '../utils/salesView';
 
 /** @typedef {import('../../../shared/types/api').EntityId} EntityId */
-/** @typedef {import('../../../shared/types/api').Person} Person */
-/** @typedef {import('../../../shared/types/api').Product} Product */
 /** @typedef {import('../../../shared/types/api').SaleOrder} SaleOrder */
 /** @typedef {{clientId: string; productId: string; quantity: string}} SaleDraftItem */
 /** @typedef {{personId: string; warehouseId: string; deliveryType: string; paymentMethod: string; notes: string; items: SaleDraftItem[]}} SaleDraft */
@@ -38,12 +44,7 @@ const deliveryLabels = DELIVERY_TYPE_LABELS;
 const paymentLabels = PAYMENT_METHOD_LABELS;
 const fieldClass = formFieldClass;
 
-/** @param {{id?: EntityId; _id?: string} | null | undefined} record */
-const getId = (record) => record?.id ?? record?._id ?? '';
-/** @param {Person | null | undefined} person */
-const getPersonName = (person) => [person?.name, person?.lastName || person?.last_name].filter(Boolean).join(' ') || `ID: ${getId(person)}`;
-/** @param {Product | null | undefined} product */
-const getProductName = (product) => product?.name || `ID: ${getId(product)}`;
+const getId = getEntityId;
 
 export const SalesPage = () => {
   const { sales, people, products, warehouses, loading, error, loadData, registerSale } = useSales();
@@ -67,28 +68,25 @@ export const SalesPage = () => {
   const [formError, setFormError] = useState('');
   const [fieldErrors, setFieldErrors] = useState(/** @type {Record<string, string>} */ ({}));
   const [notice, setNotice] = useState('');
+  const savingRef = useRef(false);
   const saleDialogRef = useAccessibleDialog(Boolean(selectedSaleId), () => setSelectedSaleId(null));
 
   const activePeople = useMemo(() => people.filter((person) => person.role === PERSON_ROLE.CLIENT && person.state === ACTIVE_STATE), [people]);
   const activeProducts = useMemo(() => products.filter((product) => product.state === ACTIVE_STATE), [products]);
   const activeWarehouses = useMemo(() => warehouses.filter((warehouse) => warehouse.state === ACTIVE_STATE), [warehouses]);
-  const peopleById = useMemo(() => new Map(people.map((person) => [String(getId(person)), person])), [people]);
-  const productsById = useMemo(() => new Map(products.map((product) => [String(getId(product)), product])), [products]);
-  const warehousesById = useMemo(() => new Map(warehouses.map((warehouse) => [String(getId(warehouse)), warehouse])), [warehouses]);
+  const { peopleById, productsById, warehousesById } = useMemo(
+    () => createSaleLookupMaps(people, products, warehouses),
+    [people, products, warehouses],
+  );
   const selectedSale = useMemo(
     () => sales.find((sale) => String(getId(sale)) === String(selectedSaleId)) || null,
     [sales, selectedSaleId],
   );
 
-  const filteredSales = sales.filter((sale) => {
-    const term = search.trim().toLowerCase();
-    if (!term) return true;
-    const itemNames = (sale.items || []).map((item) => getProductName(productsById.get(String(item.productId)))).join(' ');
-    const customer = getPersonName(peopleById.get(String(sale.personId)));
-    const saleDate = sale.saleOrderDate || '';
-    return [sale.id, customer, itemNames, saleDate, sale.paymentMethod, sale.deliveryType]
-      .some((value) => String(value ?? '').toLowerCase().includes(term));
-  });
+  const filteredSales = useMemo(
+    () => filterSales(sales, search, peopleById, productsById),
+    [sales, search, peopleById, productsById],
+  );
   const {
     pageItems: pageSales,
     currentPage,
@@ -143,7 +141,7 @@ export const SalesPage = () => {
   /** @param {React.FormEvent<HTMLFormElement>} event */
   const submitSale = async (event) => {
     event.preventDefault();
-    if (saving) return;
+    if (savingRef.current) return;
     setFormError('');
     setNotice('');
     const validation = validateSaleDraft(form);
@@ -153,6 +151,7 @@ export const SalesPage = () => {
       return;
     }
 
+    savingRef.current = true;
     setOperationStatus('saving');
     try {
       const payload = buildSaleOrderPayload(form, productsById);
@@ -171,6 +170,7 @@ export const SalesPage = () => {
           : 'La venta se registró, pero no se pudo actualizar la lista. Reintenta la carga.',
       );
     } finally {
+      savingRef.current = false;
       setOperationStatus((current) => (current === 'saving' ? 'idle' : current));
     }
   };
@@ -226,7 +226,10 @@ export const SalesPage = () => {
                 </label>
                 <label className="space-y-1 text-[11px] font-bold uppercase tracking-wide text-gray-600">Tipo de entrega *
                   <select required value={form.deliveryType} aria-invalid={Boolean(fieldErrors.deliveryType)} aria-describedby={fieldErrors.deliveryType ? 'sale-delivery-error' : undefined} onChange={(event) => { setForm((current) => ({ ...current, deliveryType: event.target.value })); setFieldErrors((current) => ({ ...current, deliveryType: '' })); }} className={fieldClass}>
-                    <option value="">-- Seleccionar --</option><option value="DO">Delivery</option><option value="LO">Recojo en tienda</option>
+                    <option value="">-- Seleccionar --</option>
+                    {DELIVERY_TYPES.map((deliveryType) => (
+                      <option key={deliveryType.value} value={deliveryType.value}>{deliveryType.label}</option>
+                    ))}
                   </select>
                   {fieldErrors.deliveryType && <span id="sale-delivery-error" className="block normal-case text-red-700">{fieldErrors.deliveryType}</span>}
                 </label>
@@ -296,7 +299,16 @@ export const SalesPage = () => {
             <tbody className="divide-y divide-gray-100">
               {loading ? <tr><td colSpan={10} className="py-8 text-center text-gray-400">Cargando ventas...</td></tr>
                 : error ? <tr><td colSpan={10} className="py-8 text-center text-red-600">{error}</td></tr>
-                  : filteredSales.length === 0 ? <tr><td colSpan={10} className="py-8 text-center text-gray-400">No se encontraron ventas.</td></tr>
+                  : filteredSales.length === 0 ? (
+                      <tr>
+                        <td colSpan={10} className="py-8 text-center text-gray-400">
+                          {sales.length === 0 ? 'Aún no hay ventas registradas.' : 'No hay ventas que coincidan con la búsqueda.'}
+                          {sales.length > 0 && search.trim() && (
+                            <button type="button" onClick={() => setSearch('')} className="ml-2 font-bold underline">Limpiar búsqueda</button>
+                          )}
+                        </td>
+                      </tr>
+                    )
                     : pageSales.map((sale) => (
                       <tr key={getId(sale)} className="hover:bg-gray-50">
                         <td className="px-3 py-3 font-semibold text-gray-500">{sale.id}</td>

@@ -32,7 +32,7 @@ export interface SalesAnalytics {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-const parseSummaryList = <T>(
+const parseSummaryList = <T extends object>(
   value: unknown,
   endpoint: string,
   stringFields: Array<keyof T>,
@@ -67,11 +67,11 @@ const parseSummaryList = <T>(
       }
       result[key] = fieldValue
     }
-    return result as unknown as T
+    return result as T
   })
 }
 
-const getSummary = async <T>(
+const getSummary = async <T extends object>(
   path: string,
   stringFields: Array<keyof T>,
   numberFields: Array<keyof T>,

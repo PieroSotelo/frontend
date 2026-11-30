@@ -43,7 +43,7 @@ function App() {
         {currentView === 'warehouses' && <WarehousesPage />}
         {currentView === 'sales' && <SalesPage />}
         {currentView === 'stock' && <StockPage />}
-        {currentView === 'stock_movement' && <StockMovementsPage />}
+        {currentView === 'stockMovements' && <StockMovementsPage />}
         {!currentView && (
           <section className="m-6 rounded-xl border border-gray-200 bg-white p-8 text-center shadow-sm" role="status">
             <h2 className="text-lg font-bold text-gray-800">Vista no encontrada</h2>

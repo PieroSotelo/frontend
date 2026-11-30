@@ -19,7 +19,7 @@ describe('product form helpers', () => {
       description: null,
       unitPrice: 12.5,
       quantity: 3,
-      expirationDate: '2099-12-31T00:00:00',
+      expirationDate: '2099-12-31',
     })).toMatchObject({
       name: 'Fertilizante',
       description: '',
@@ -63,7 +63,7 @@ describe('product form helpers', () => {
       unitPrice: 12.5,
       quantity: 0,
       state: 'I',
-      expirationDate: '2099-12-31T00:00:00',
+      expirationDate: '2099-12-31',
     })
   })
 })
