@@ -5,6 +5,7 @@ import { ACTIVE_STATE } from '../../../shared/constants/domain';
 import { WarehouseModal } from '../components/WarehouseModal';
 import { useWarehouses } from '../hooks/useWarehouses';
 import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
+import { OperationNotice } from '../../../shared/components/OperationNotice';
 import { PaginationControls } from '../../../shared/components/PaginationControls';
 import {
   activateActionButtonClass,
@@ -33,8 +34,9 @@ export const WarehousesPage = () => {
   const [statusFilter, setStatusFilter] = useState('Todos');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingWarehouse, setEditingWarehouse] = useState(/** @type {Warehouse | null} */ (null));
-  const [actionError, setActionError] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
+  const [operationNotice, setOperationNotice] = useState(
+    /** @type {import('../../../shared/components/OperationNotice').OperationNoticeState | null} */ (null),
+  );
 
   const filteredWarehouses = (warehouses || []).filter((warehouse) => {
     const term = searchTerm.toLowerCase();
@@ -60,23 +62,30 @@ export const WarehousesPage = () => {
 
   const handleOpenCreate = () => {
     setEditingWarehouse(null);
-    setActionError('');
-    setSuccessMessage('');
+    setOperationNotice(null);
     setIsModalOpen(true);
   };
 
   /** @param {Warehouse} warehouse */
   const handleOpenEdit = (warehouse) => {
     setEditingWarehouse(warehouse);
-    setActionError('');
-    setSuccessMessage('');
+    setOperationNotice(null);
     setIsModalOpen(true);
+  };
+
+  const handleCancelModal = () => {
+    const actionLabel = editingWarehouse ? 'Edición' : 'Registro';
+    setIsModalOpen(false);
+    setEditingWarehouse(null);
+    setOperationNotice({
+      tone: 'info',
+      message: `${actionLabel} de almacén cancelado. No se guardaron cambios.`,
+    });
   };
 
   /** @param {WarehousePayload} payload */
   const handleSaveWarehouse = async (payload) => {
-    setActionError('');
-    setSuccessMessage('');
+    setOperationNotice(null);
     try {
       if (editingWarehouse) {
         const id = editingWarehouse.id ?? editingWarehouse._id;
@@ -88,11 +97,12 @@ export const WarehousesPage = () => {
 
       setIsModalOpen(false);
       const refreshed = await refetch();
-      setSuccessMessage(
-        refreshed
+      setOperationNotice({
+        tone: 'success',
+        message: refreshed
           ? `Almacén ${editingWarehouse ? 'actualizado' : 'creado'} correctamente.`
           : 'Almacén guardado, pero no se pudo actualizar la lista. Reintenta la carga.',
-      );
+      });
     } catch (saveError) {
       console.error('Error al guardar almacén:', saveError);
       throw saveError;
@@ -103,10 +113,15 @@ export const WarehousesPage = () => {
   const handleDeleteOrToggle = async (warehouse) => {
     const isActive = warehouse.state === ACTIVE_STATE;
     const warehouseName = warehouse.name || 'este almacén';
-    if (isActive && !window.confirm(`¿Estás seguro de que deseas desactivar ${warehouseName}?`)) return;
+    if (isActive && !window.confirm(`¿Estás seguro de que deseas desactivar ${warehouseName}?`)) {
+      setOperationNotice({
+        tone: 'info',
+        message: `Desactivación de ${warehouseName} cancelada. No se realizaron cambios.`,
+      });
+      return;
+    }
 
-    setActionError('');
-    setSuccessMessage('');
+    setOperationNotice(null);
     try {
       const id = warehouse.id ?? warehouse._id;
       if (id === undefined) throw new Error('No se puede cambiar el estado de un almacén sin identificador.');
@@ -116,14 +131,18 @@ export const WarehousesPage = () => {
         await restoreWarehouse(id);
       }
       const refreshed = await refetch();
-      setSuccessMessage(
-        refreshed
+      setOperationNotice({
+        tone: 'success',
+        message: refreshed
           ? `Almacén ${isActive ? 'desactivado' : 'reactivado'} correctamente.`
           : 'La operación se completó, pero no se pudo actualizar la lista. Reintenta la carga.',
-      );
+      });
     } catch (actionError) {
       console.error('Error al cambiar el estado del almacén:', actionError);
-      setActionError(getApiErrorMessage(actionError, 'No se pudo cambiar el estado del almacén.'));
+      setOperationNotice({
+        tone: 'error',
+        message: getApiErrorMessage(actionError, 'No se pudo cambiar el estado del almacén.'),
+      });
     }
   };
 
@@ -138,16 +157,7 @@ export const WarehousesPage = () => {
       </div>
 
       <section className="space-y-4 rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
-        {actionError && (
-          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
-            {actionError}
-          </div>
-        )}
-        {successMessage && (
-          <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-xs font-medium text-green-700">
-            {successMessage}
-          </div>
-        )}
+        <OperationNotice notice={operationNotice} />
 
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <h2 className="text-base font-bold text-gray-800">Gestión de Almacenes</h2>
@@ -284,7 +294,7 @@ export const WarehousesPage = () => {
         <WarehouseModal
           key={editingWarehouse?.id || editingWarehouse?._id || 'new-warehouse'}
           isOpen={isModalOpen}
-          onClose={() => setIsModalOpen(false)}
+          onClose={handleCancelModal}
           onSave={handleSaveWarehouse}
           warehouseToEdit={editingWarehouse}
         />

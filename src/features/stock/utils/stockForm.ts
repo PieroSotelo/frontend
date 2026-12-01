@@ -1,7 +1,7 @@
 import { ACTIVE_STATE, INACTIVE_STATE } from '../../../shared/constants/domain'
 import { entityStatusClasses } from '../../../shared/styles/controlClasses'
 import type { StockPayload } from '../../../shared/types/api'
-import { MAX_ITEM_QUANTITY } from '../../../shared/utils/money'
+import { MAX_ITEM_QUANTITY, parseNonNegativeInteger } from '../../../shared/utils/money'
 
 export type StockFormState = {
   productId: string
@@ -52,12 +52,8 @@ export const validateStockField = (field: StockFormField, value: string): string
   }
 
   if (field === 'quantity') {
-    if (!/^\d+$/.test(trimmed)) {
-      return 'Ingresa una cantidad válida (entero mayor o igual a 0).'
-    }
-    const parsed = Number(trimmed)
-    if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > MAX_ITEM_QUANTITY) {
-      return `Ingresa una cantidad entre 0 y ${MAX_ITEM_QUANTITY}.`
+    if (parseNonNegativeInteger(trimmed, MAX_ITEM_QUANTITY) === null) {
+      return `Ingresa una cantidad válida (entero entre 0 y ${MAX_ITEM_QUANTITY}).`
     }
     return ''
   }
@@ -79,11 +75,14 @@ export const validateStockForm = (
   }, {})
 
 export const buildStockPayload = (formData: StockFormState): StockPayload => {
-  const quantity = Number.parseInt(formData.quantity.trim(), 10)
+  const quantity = parseNonNegativeInteger(formData.quantity, MAX_ITEM_QUANTITY)
+  if (quantity === null) {
+    throw new RangeError(`La cantidad debe ser un entero entre 0 y ${MAX_ITEM_QUANTITY}.`)
+  }
   return {
     productId: formData.productId.trim(),
     warehouseId: formData.warehouseId.trim(),
-    quantity: Number.isSafeInteger(quantity) && quantity >= 0 ? quantity : 0,
+    quantity,
     status: formData.status.trim() || ACTIVE_STATE,
   }
 }

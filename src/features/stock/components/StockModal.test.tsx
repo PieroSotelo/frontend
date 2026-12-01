@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ACTIVE_STATE } from '../../../shared/constants/domain'
+import { MAX_ITEM_QUANTITY } from '../../../shared/utils/money'
 import { StockModal } from './StockModal'
 
 afterEach(cleanup)
@@ -26,7 +27,7 @@ describe('StockModal', () => {
 
     expect(screen.getByText('Selecciona un producto.')).toBeTruthy()
     expect(screen.getByText('Selecciona un almacén.')).toBeTruthy()
-    expect(screen.getByText('Ingresa una cantidad válida (entero mayor o igual a 0).')).toBeTruthy()
+    expect(screen.getByText(`Ingresa una cantidad válida (entero entre 0 y ${MAX_ITEM_QUANTITY}).`)).toBeTruthy()
     expect(onSave).not.toHaveBeenCalled()
   })
 

@@ -9,6 +9,7 @@ import {
 import { formatDateTime } from '../../../shared/utils/formatters';
 import { useAccessibleDialog } from '../../../shared/hooks/useAccessibleDialog';
 import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
+import { OperationNotice } from '../../../shared/components/OperationNotice';
 import { PaginationControls } from '../../../shared/components/PaginationControls';
 import {
   filterInputClass,
@@ -35,7 +36,9 @@ export const StockMovementsPage = () => {
   const [search, setSearch] = useState('');
   const [selectedMovement, setSelectedMovement] = useState(/** @type {StockMovement | null} */ (null));
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [successMessage, setSuccessMessage] = useState('');
+  const [operationNotice, setOperationNotice] = useState(
+    /** @type {import('../../../shared/components/OperationNotice').OperationNoticeState | null} */ (null),
+  );
   const movementDialogRef = useAccessibleDialog(Boolean(selectedMovement), () => setSelectedMovement(null));
   const peopleById = useMemo(() => new Map(people.map((person) => [String(getId(person)), person])), [people]);
   const productsById = useMemo(() => new Map(products.map((product) => [String(getId(product)), product])), [products]);
@@ -68,22 +71,31 @@ export const StockMovementsPage = () => {
   } = usePagination(filteredMovements, search);
 
   const handleOpenCreate = () => {
-    setSuccessMessage('');
+    setOperationNotice(null);
     setIsModalOpen(true);
+  };
+
+  const handleCancelModal = () => {
+    setIsModalOpen(false);
+    setOperationNotice({
+      tone: 'info',
+      message: 'Registro de movimiento de stock cancelado. No se guardaron cambios.',
+    });
   };
 
   /** @param {StockMovementPayload} payload */
   const handleSaveMovement = async (payload) => {
-    setSuccessMessage('');
+    setOperationNotice(null);
     try {
       await createStockMovement(payload);
       setIsModalOpen(false);
       const refreshed = await loadData();
-      setSuccessMessage(
-        refreshed
+      setOperationNotice({
+        tone: 'success',
+        message: refreshed
           ? 'Movimiento de stock registrado correctamente.'
           : 'Movimiento guardado, pero no se pudo actualizar la lista. Reintenta la carga.',
-      );
+      });
     } catch (saveError) {
       console.error('Error al registrar movimiento de stock:', saveError);
       throw saveError;
@@ -103,11 +115,7 @@ export const StockMovementsPage = () => {
 
       <section className="space-y-4 rounded-xl bg-white p-6 shadow-sm">
         {error && <div role="alert" className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">{error}<button type="button" onClick={() => void loadData()} className="font-bold underline">Reintentar</button></div>}
-        {successMessage && (
-          <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-xs font-medium text-green-700">
-            {successMessage}
-          </div>
-        )}
+        <OperationNotice notice={operationNotice} />
         <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
           <h2 className="text-lg font-bold text-gray-900">Movimientos de Stock (Kárdex)</h2>
           <button
@@ -204,7 +212,7 @@ export const StockMovementsPage = () => {
       {isModalOpen && (
         <StockMovementModal
           isOpen={isModalOpen}
-          onClose={() => setIsModalOpen(false)}
+          onClose={handleCancelModal}
           onSave={handleSaveMovement}
           people={people}
           products={products}

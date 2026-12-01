@@ -93,6 +93,16 @@ export const buildSaleOrderPayload = (
   form: SaleDraft,
   productsById?: Map<string, Product>,
 ): SaleOrderPayload => {
+  const items = form.items.map((item) => {
+    const quantity = parsePositiveInteger(item.quantity, MAX_ITEM_QUANTITY)
+    if (quantity === null) {
+      throw new RangeError(`La cantidad debe ser un entero entre 1 y ${MAX_ITEM_QUANTITY}.`)
+    }
+    return {
+      productId: item.productId,
+      quantity,
+    }
+  })
   const totalCents = productsById ? calculateSaleDraftTotalCents(form.items, productsById) : undefined
 
   return {
@@ -102,9 +112,6 @@ export const buildSaleOrderPayload = (
     paymentMethod: form.paymentMethod,
     notes: form.notes.trim(),
     ...(totalCents !== undefined ? { total: centsToAmount(totalCents) } : {}),
-    items: form.items.map((item) => ({
-      productId: item.productId,
-      quantity: parsePositiveInteger(item.quantity, MAX_ITEM_QUANTITY) ?? 1,
-    })),
+    items,
   }
 }

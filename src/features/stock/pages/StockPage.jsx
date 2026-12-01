@@ -6,6 +6,7 @@ import { STOCK_STATUSES } from '../utils/stockForm';
 import { formatDateTime } from '../../../shared/utils/formatters';
 import { useAccessibleDialog } from '../../../shared/hooks/useAccessibleDialog';
 import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
+import { OperationNotice } from '../../../shared/components/OperationNotice';
 import { PaginationControls } from '../../../shared/components/PaginationControls';
 import {
   filterInputClass,
@@ -31,7 +32,9 @@ export const StockPage = () => {
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedStock, setSelectedStock] = useState(/** @type {Stock | null} */ (null));
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [successMessage, setSuccessMessage] = useState('');
+  const [operationNotice, setOperationNotice] = useState(
+    /** @type {import('../../../shared/components/OperationNotice').OperationNoticeState | null} */ (null),
+  );
   const stockDialogRef = useAccessibleDialog(Boolean(selectedStock), () => setSelectedStock(null));
 
   const productsById = useMemo(() => new Map(products.map((product) => [String(getId(product)), product])), [products]);
@@ -61,22 +64,31 @@ export const StockPage = () => {
   } = usePagination(filteredStocks, `${search}\u0000${statusFilter}`);
 
   const handleOpenCreate = () => {
-    setSuccessMessage('');
+    setOperationNotice(null);
     setIsModalOpen(true);
+  };
+
+  const handleCancelModal = () => {
+    setIsModalOpen(false);
+    setOperationNotice({
+      tone: 'info',
+      message: 'Registro de stock cancelado. No se guardaron cambios.',
+    });
   };
 
   /** @param {StockPayload} payload */
   const handleSaveStock = async (payload) => {
-    setSuccessMessage('');
+    setOperationNotice(null);
     try {
       await createStock(payload);
       setIsModalOpen(false);
       const refreshed = await loadData();
-      setSuccessMessage(
-        refreshed
+      setOperationNotice({
+        tone: 'success',
+        message: refreshed
           ? 'Stock registrado correctamente.'
           : 'Stock guardado, pero no se pudo actualizar la lista. Reintenta la carga.',
-      );
+      });
     } catch (saveError) {
       console.error('Error al registrar stock:', saveError);
       throw saveError;
@@ -96,11 +108,7 @@ export const StockPage = () => {
 
       <section className="space-y-4 rounded-xl bg-white p-6 shadow-sm">
         {error && <div role="alert" className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">{error}<button type="button" onClick={() => void loadData()} className="font-bold underline">Reintentar</button></div>}
-        {successMessage && (
-          <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-xs font-medium text-green-700">
-            {successMessage}
-          </div>
-        )}
+        <OperationNotice notice={operationNotice} />
         <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
           <h2 className="text-lg font-bold text-gray-900">Gestión de Stock</h2>
           <button
@@ -200,7 +208,7 @@ export const StockPage = () => {
       {isModalOpen && (
         <StockModal
           isOpen={isModalOpen}
-          onClose={() => setIsModalOpen(false)}
+          onClose={handleCancelModal}
           onSave={handleSaveStock}
           products={products}
           warehouses={warehouses}

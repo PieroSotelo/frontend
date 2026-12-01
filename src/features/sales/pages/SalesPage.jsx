@@ -12,6 +12,7 @@ import {
 import { formatCurrency, formatDateTime } from '../../../shared/utils/formatters';
 import { useAccessibleDialog } from '../../../shared/hooks/useAccessibleDialog';
 import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
+import { OperationNotice } from '../../../shared/components/OperationNotice';
 import { PaginationControls } from '../../../shared/components/PaginationControls';
 import {
   filterInputClass,
@@ -38,7 +39,9 @@ export const SalesPage = () => {
   const [search, setSearch] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [selectedSaleId, setSelectedSaleId] = useState(/** @type {EntityId | null} */ (null));
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(
+    /** @type {import('../../../shared/components/OperationNotice').OperationNoticeState | null} */ (null),
+  );
   const saleDialogRef = useAccessibleDialog(Boolean(selectedSaleId), () => setSelectedSaleId(null));
 
   const activePeople = useMemo(
@@ -78,11 +81,20 @@ export const SalesPage = () => {
   /** @param {boolean} refreshed */
   const handleSaleCreated = (refreshed) => {
     setFormOpen(false);
-    setNotice(
-      refreshed
+    setNotice({
+      tone: 'success',
+      message: refreshed
         ? 'La venta se registró correctamente.'
         : 'La venta se registró, pero no se pudo actualizar la lista. Reintenta la carga.',
-    );
+    });
+  };
+
+  const handleCancelSaleForm = () => {
+    setFormOpen(false);
+    setNotice({
+      tone: 'info',
+      message: 'Registro de venta cancelado. No se guardaron cambios.',
+    });
   };
 
   /** @param {SaleOrder} sale */
@@ -112,14 +124,14 @@ export const SalesPage = () => {
             <button type="button" onClick={() => void loadData()} className={retryButtonClass}>Reintentar</button>
           </div>
         )}
-        {notice && <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-xs font-medium text-green-700">{notice}</div>}
+        <OperationNotice notice={notice} />
         <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
           <h2 className="text-lg font-bold text-gray-900">Gestión de Ventas</h2>
           {!formOpen && (
             <button
               type="button"
               onClick={() => {
-                setNotice('');
+                setNotice(null);
                 setFormOpen(true);
               }}
               className={primaryActionButtonClass}
@@ -137,7 +149,7 @@ export const SalesPage = () => {
             activeWarehouses={activeWarehouses}
             productsById={productsById}
             onSubmitSale={registerSale}
-            onClose={() => setFormOpen(false)}
+            onClose={handleCancelSaleForm}
             onSuccess={handleSaleCreated}
           />
         )}

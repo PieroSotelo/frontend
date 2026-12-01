@@ -25,16 +25,26 @@ export const multiplyCents = (unitCents: number, quantity: number): number =>
 export const sumCents = (list: readonly number[]): number =>
   list.reduce((total, item) => total + Math.round(item), 0)
 
-export const parsePositiveInteger = (input: string, max = MAX_ITEM_QUANTITY): number | null => {
+export const parseIntegerInRange = (
+  input: string,
+  min: number,
+  max = MAX_ITEM_QUANTITY,
+): number | null => {
   const trimmed = input.trim()
   if (!/^\d+$/.test(trimmed)) {
     return null
   }
 
   const parsed = Number(trimmed)
-  if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > max) {
+  if (!Number.isSafeInteger(parsed) || parsed < min || parsed > max) {
     return null
   }
 
   return parsed
 }
+
+export const parsePositiveInteger = (input: string, max = MAX_ITEM_QUANTITY): number | null =>
+  parseIntegerInRange(input, 1, max)
+
+export const parseNonNegativeInteger = (input: string, max = MAX_ITEM_QUANTITY): number | null =>
+  parseIntegerInRange(input, 0, max)

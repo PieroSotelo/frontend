@@ -1,12 +1,12 @@
 export const appRoutes = {
   home: '/',
-  products: '/productos',
-  persons: '/personas',
-  suppliers: '/proveedores',
-  warehouses: '/almacenes',
-  sales: '/ventas',
+  products: '/products',
+  persons: '/persons',
+  suppliers: '/suppliers',
+  warehouses: '/warehouses',
+  sales: '/sales',
   stock: '/stock',
-  stockMovements: '/movimientos-stock',
+  stockMovements: '/stock-movements',
 } as const
 
 export type AppView = keyof typeof appRoutes

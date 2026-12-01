@@ -66,4 +66,18 @@ describe('product form helpers', () => {
       expirationDate: '2099-12-31',
     })
   })
+
+  it('rejects out-of-range or malformed quantities in buildProductPayload', () => {
+    const base = {
+      categoryId: '4',
+      supplierId: '5',
+      name: 'Fertilizante',
+      description: '',
+      mediaUnit: 'KG',
+      unitPrice: '12.5',
+      expirationDate: '2099-12-31',
+    }
+    expect(() => buildProductPayload({ ...base, quantity: '100001' }, [], [])).toThrow()
+    expect(() => buildProductPayload({ ...base, quantity: '10abc' }, [], [])).toThrow()
+  })
 })

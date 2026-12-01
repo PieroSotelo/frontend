@@ -1,4 +1,12 @@
 import analyticsApi from '../../../shared/api/analyticsApi'
+import {
+  isAnalyticsRecord,
+  parseAnalyticsArray,
+  readAnalyticsNumber,
+  readAnalyticsString,
+  readAnalyticsStringList,
+  type JsonRecord,
+} from '../../../shared/api/analyticsParsers'
 
 export interface ProductCategorySummary {
   category_name: string
@@ -65,62 +73,64 @@ export interface ProductSalesFilters {
   date_to?: string
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const parseSummaryList = <T extends object>(
-  value: unknown,
-  endpoint: string,
-  stringFields: Array<keyof T>,
-  numericFields: Array<keyof T>,
-  arrayFields: Array<keyof T> = [],
-): T[] => {
-  if (!Array.isArray(value)) {
-    throw new Error(`Contrato inválido en ${endpoint}: se esperaba una lista.`)
-  }
-
-  return value.map((entry, index) => {
-    if (!isRecord(entry)) {
-      throw new Error(`Contrato inválido en ${endpoint}[${index}].`)
-    }
-
-    const result: Record<string, unknown> = {}
-    for (const field of stringFields) {
-      const key = String(field)
-      if (typeof entry[key] !== 'string') {
-        throw new Error(`Contrato inválido en ${endpoint}[${index}].${key}.`)
-      }
-      result[key] = entry[key]
-    }
-    for (const field of numericFields) {
-      const key = String(field)
-      const fieldValue = entry[key]
-      if (typeof fieldValue !== 'number' || !Number.isFinite(fieldValue) || fieldValue < 0) {
-        throw new Error(`Contrato inválido en ${endpoint}[${index}].${key}.`)
-      }
-      result[key] = fieldValue
-    }
-    for (const field of arrayFields) {
-      const key = String(field)
-      const fieldValue = entry[key]
-      if (!Array.isArray(fieldValue) || !fieldValue.every((item) => typeof item === 'string')) {
-        throw new Error(`Contrato inválido en ${endpoint}[${index}].${key}.`)
-      }
-      result[key] = [...fieldValue]
-    }
-    return result as T
-  })
-}
-
-const getSummary = async <T extends object>(
+const getSummary = async <T>(
   path: string,
-  stringFields: Array<keyof T>,
-  numericFields: Array<keyof T>,
-  arrayFields: Array<keyof T> = [],
+  mapEntry: (record: JsonRecord, endpoint: string, index: number) => T,
 ): Promise<T[]> => {
   const response = await analyticsApi.get<unknown>(path)
-  return parseSummaryList(response.data, `GET ${path}`, stringFields, numericFields, arrayFields)
+  return parseAnalyticsArray(response.data, `GET ${path}`, mapEntry)
 }
+
+const parseCategorySummaryEntry = (
+  record: JsonRecord,
+  endpoint: string,
+  index: number,
+): ProductCategorySummary => ({
+  category_name: readAnalyticsString(record, 'category_name', endpoint, index),
+  product_count: readAnalyticsNumber(record, 'product_count', endpoint, index),
+  average_unit_price: readAnalyticsNumber(record, 'average_unit_price', endpoint, index),
+})
+
+const parseSupplierSummaryEntry = (
+  record: JsonRecord,
+  endpoint: string,
+  index: number,
+): ProductSupplierSummary => ({
+  supplier_commercial_name: readAnalyticsString(record, 'supplier_commercial_name', endpoint, index),
+  supplier_ruc: readAnalyticsString(record, 'supplier_ruc', endpoint, index),
+  product_count: readAnalyticsNumber(record, 'product_count', endpoint, index),
+  average_unit_price: readAnalyticsNumber(record, 'average_unit_price', endpoint, index),
+  products: readAnalyticsStringList(record, 'products', endpoint, index),
+})
+
+const parsePriceRangeSummaryEntry = (
+  record: JsonRecord,
+  endpoint: string,
+  index: number,
+): ProductPriceRangeSummary => ({
+  price_range: readAnalyticsString(record, 'price_range', endpoint, index),
+  product_count: readAnalyticsNumber(record, 'product_count', endpoint, index),
+})
+
+const parseInventorySummaryEntry = (
+  record: JsonRecord,
+  endpoint: string,
+  index: number,
+): ProductInventorySummary => ({
+  state: readAnalyticsString(record, 'state', endpoint, index),
+  product_count: readAnalyticsNumber(record, 'product_count', endpoint, index),
+  total_quantity: readAnalyticsNumber(record, 'total_quantity', endpoint, index),
+  average_quantity: readAnalyticsNumber(record, 'average_quantity', endpoint, index),
+})
+
+const parseExpirationSummaryEntry = (
+  record: JsonRecord,
+  endpoint: string,
+  index: number,
+): ProductExpirationSummary => ({
+  status: readAnalyticsString(record, 'status', endpoint, index),
+  product_count: readAnalyticsNumber(record, 'product_count', endpoint, index),
+})
 
 const parseExpiringProducts = (value: unknown): ExpiringProduct[] => {
   if (!Array.isArray(value)) {
@@ -128,11 +138,11 @@ const parseExpiringProducts = (value: unknown): ExpiringProduct[] => {
   }
 
   return value.map((entry, index) => {
-    if (!isRecord(entry)) {
+    if (!isAnalyticsRecord(entry)) {
       throw new Error(`Contrato inválido en expiring-soon[${index}].`)
     }
-    const category = isRecord(entry.category) ? entry.category : {}
-    const supplier = isRecord(entry.supplier) ? entry.supplier : {}
+    const category = isAnalyticsRecord(entry.category) ? entry.category : {}
+    const supplier = isAnalyticsRecord(entry.supplier) ? entry.supplier : {}
     const id = entry.id ?? entry._id
     if (
       typeof id !== 'string' ||
@@ -165,7 +175,7 @@ const parseSalesSummary = (value: unknown): ProductSalesSummary[] => {
     throw new Error('Contrato inválido en GET /products/analytics/sales-summary.')
   }
   return value.map((entry, index) => {
-    if (!isRecord(entry)) {
+    if (!isAnalyticsRecord(entry)) {
       throw new Error(`Contrato inválido en sales-summary[${index}].`)
     }
     const { product_id: productId, order_count: orderCount, units_sold: unitsSold, sales_total: salesTotal } = entry
@@ -199,32 +209,11 @@ const parseSalesSummary = (value: unknown): ProductSalesSummary[] => {
 
 export const getProductAnalytics = async (): Promise<ProductAnalytics> => {
   const [categories, suppliers, priceRanges, inventory, expiration] = await Promise.all([
-    getSummary<ProductCategorySummary>(
-      '/products/analytics/category-summary',
-      ['category_name'],
-      ['product_count', 'average_unit_price'],
-    ),
-    getSummary<ProductSupplierSummary>(
-      '/products/analytics/supplier-summary',
-      ['supplier_commercial_name', 'supplier_ruc'],
-      ['product_count', 'average_unit_price'],
-      ['products'],
-    ),
-    getSummary<ProductPriceRangeSummary>(
-      '/products/analytics/price-range-summary',
-      ['price_range'],
-      ['product_count'],
-    ),
-    getSummary<ProductInventorySummary>(
-      '/products/analytics/inventory-summary',
-      ['state'],
-      ['product_count', 'total_quantity', 'average_quantity'],
-    ),
-    getSummary<ProductExpirationSummary>(
-      '/products/analytics/expiration-summary',
-      ['status'],
-      ['product_count'],
-    ),
+    getSummary('/products/analytics/category-summary', parseCategorySummaryEntry),
+    getSummary('/products/analytics/supplier-summary', parseSupplierSummaryEntry),
+    getSummary('/products/analytics/price-range-summary', parsePriceRangeSummaryEntry),
+    getSummary('/products/analytics/inventory-summary', parseInventorySummaryEntry),
+    getSummary('/products/analytics/expiration-summary', parseExpirationSummaryEntry),
   ])
   return { categories, suppliers, priceRanges, inventory, expiration }
 }

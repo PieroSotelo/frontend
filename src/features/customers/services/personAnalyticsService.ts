@@ -1,4 +1,11 @@
 import analyticsApi from '../../../shared/api/analyticsApi'
+import {
+  isAnalyticsRecord,
+  parseAnalyticsArray,
+  readAnalyticsNumber,
+  readAnalyticsString,
+  type JsonRecord,
+} from '../../../shared/api/analyticsParsers'
 
 export interface PersonRoleSummary {
   role: string
@@ -51,64 +58,83 @@ export interface RoleLocationFilters {
   region?: string
 }
 
-const parseSummaryList = <T extends object>(
-  value: unknown,
+const getSummary = async <T>(
+  path: string,
+  mapEntry: (record: JsonRecord, endpoint: string, index: number) => T,
+  params?: RoleLocationFilters,
+): Promise<T[]> => {
+  const response = await analyticsApi.get<unknown>(path, params ? { params } : undefined)
+  return parseAnalyticsArray(response.data, `GET ${path}`, mapEntry)
+}
+
+const parseRoleSummaryEntry = (
+  record: JsonRecord,
   endpoint: string,
-  fields: Array<keyof T>,
-): T[] => {
-  if (!Array.isArray(value)) {
-    throw new Error(`Contrato inválido en ${endpoint}: se esperaba una lista.`)
-  }
+  index: number,
+): PersonRoleSummary => ({
+  role: readAnalyticsString(record, 'role', endpoint, index),
+  person_count: readAnalyticsNumber(record, 'person_count', endpoint, index),
+})
 
-  return value.map((entry, index) => {
-    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
-      throw new Error(`Contrato inválido en ${endpoint}[${index}]: se esperaba un objeto.`)
-    }
+const parseLocationSummaryEntry = (
+  record: JsonRecord,
+  endpoint: string,
+  index: number,
+): PersonLocationSummary => ({
+  location: readAnalyticsString(record, 'location', endpoint, index),
+  person_count: readAnalyticsNumber(record, 'person_count', endpoint, index),
+})
 
-    const record = entry as Record<string, unknown>
-    const result: Record<string, unknown> = {}
-    for (const field of fields) {
-      const key = String(field)
-      const fieldValue = record[key]
-      const isCount = field === 'person_count'
-      if (isCount ? typeof fieldValue !== 'number' || !Number.isFinite(fieldValue) || fieldValue < 0 : typeof fieldValue !== 'string') {
-        throw new Error(`Contrato inválido en ${endpoint}[${index}].${key}.`)
-      }
-      result[key] = fieldValue
-    }
-    return result as T
-  })
-}
+const parseRoleLocationSummaryEntry = (
+  record: JsonRecord,
+  endpoint: string,
+  index: number,
+): PersonRoleLocationSummary => ({
+  role: readAnalyticsString(record, 'role', endpoint, index),
+  location: readAnalyticsString(record, 'location', endpoint, index),
+  person_count: readAnalyticsNumber(record, 'person_count', endpoint, index),
+})
 
-const getSummary = async <T extends object>(path: string, fields: Array<keyof T>): Promise<T[]> => {
-  const response = await analyticsApi.get<unknown>(path)
-  return parseSummaryList(response.data, `GET ${path}`, fields)
-}
+const parseContactSummaryEntry = (
+  record: JsonRecord,
+  endpoint: string,
+  index: number,
+): PersonContactSummary => ({
+  contact_status: readAnalyticsString(record, 'contact_status', endpoint, index),
+  person_count: readAnalyticsNumber(record, 'person_count', endpoint, index),
+})
+
+const parseDocumentSummaryEntry = (
+  record: JsonRecord,
+  endpoint: string,
+  index: number,
+): PersonDocumentSummary => ({
+  document_status: readAnalyticsString(record, 'document_status', endpoint, index),
+  person_count: readAnalyticsNumber(record, 'person_count', endpoint, index),
+})
 
 const parseRegistrationTrend = (value: unknown): PersonRegistrationTrend => {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+  if (!isAnalyticsRecord(value)) {
     throw new Error('Contrato inválido en GET /persons/analytics/registration-trend.')
   }
 
-  const record = value as Record<string, unknown>
-  if (!Array.isArray(record.months)) {
+  if (!Array.isArray(value.months)) {
     throw new Error('Contrato inválido: months debe ser una lista.')
   }
   if (
-    typeof record.excluded_without_created_date !== 'number' ||
-    !Number.isInteger(record.excluded_without_created_date) ||
-    record.excluded_without_created_date < 0
+    typeof value.excluded_without_created_date !== 'number' ||
+    !Number.isInteger(value.excluded_without_created_date) ||
+    value.excluded_without_created_date < 0
   ) {
     throw new Error('Contrato inválido: excluded_without_created_date debe ser un entero no negativo.')
   }
 
-  const months = record.months.map((entry, index): PersonRegistrationMonth => {
-    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+  const months = value.months.map((entry, index): PersonRegistrationMonth => {
+    if (!isAnalyticsRecord(entry)) {
       throw new Error(`Contrato inválido en months[${index}].`)
     }
 
-    const item = entry as Record<string, unknown>
-    const { year, month, period, person_count: personCount } = item
+    const { year, month, period, person_count: personCount } = entry
     if (
       typeof year !== 'number' ||
       !Number.isInteger(year) ||
@@ -131,7 +157,7 @@ const parseRegistrationTrend = (value: unknown): PersonRegistrationTrend => {
 
   return {
     months,
-    excluded_without_created_date: record.excluded_without_created_date,
+    excluded_without_created_date: value.excluded_without_created_date,
   }
 }
 
@@ -149,20 +175,11 @@ export const getPersonAnalytics = async (
   roleLocationFilters: RoleLocationFilters = {},
 ): Promise<PersonAnalytics> => {
   const [roles, locations, rolesByLocation, contacts, documents] = await Promise.all([
-    getSummary<PersonRoleSummary>('/persons/analytics/role-summary', ['role', 'person_count']),
-    getSummary<PersonLocationSummary>('/persons/analytics/location-summary', ['location', 'person_count']),
-    (async () => {
-      const response = await analyticsApi.get<unknown>('/persons/analytics/role-location-summary', {
-        params: roleLocationFilters,
-      })
-      return parseSummaryList<PersonRoleLocationSummary>(response.data, 'GET /persons/analytics/role-location-summary', [
-        'role',
-        'location',
-        'person_count',
-      ])
-    })(),
-    getSummary<PersonContactSummary>('/persons/analytics/contact-summary', ['contact_status', 'person_count']),
-    getSummary<PersonDocumentSummary>('/persons/analytics/document-summary', ['document_status', 'person_count']),
+    getSummary('/persons/analytics/role-summary', parseRoleSummaryEntry),
+    getSummary('/persons/analytics/location-summary', parseLocationSummaryEntry),
+    getSummary('/persons/analytics/role-location-summary', parseRoleLocationSummaryEntry, roleLocationFilters),
+    getSummary('/persons/analytics/contact-summary', parseContactSummaryEntry),
+    getSummary('/persons/analytics/document-summary', parseDocumentSummaryEntry),
   ])
 
   return { roles, locations, rolesByLocation, contacts, documents }
@@ -170,13 +187,5 @@ export const getPersonAnalytics = async (
 
 export const getRoleLocationAnalytics = async (
   filters: RoleLocationFilters,
-): Promise<PersonRoleLocationSummary[]> => {
-  const response = await analyticsApi.get<unknown>('/persons/analytics/role-location-summary', {
-    params: filters,
-  })
-  return parseSummaryList<PersonRoleLocationSummary>(
-    response.data,
-    'GET /persons/analytics/role-location-summary',
-    ['role', 'location', 'person_count'],
-  )
-}
+): Promise<PersonRoleLocationSummary[]> =>
+  getSummary('/persons/analytics/role-location-summary', parseRoleLocationSummaryEntry, filters)

@@ -1,6 +1,11 @@
 import type { Category, Product, ProductPayload, Supplier } from '../../../shared/types/api'
 import { ACTIVE_STATE, INACTIVE_STATE } from '../../../shared/constants/domain'
-import { centsToAmount, MAX_ITEM_QUANTITY, parseMoneyToCents } from '../../../shared/utils/money'
+import {
+  centsToAmount,
+  MAX_ITEM_QUANTITY,
+  parseMoneyToCents,
+  parseNonNegativeInteger,
+} from '../../../shared/utils/money'
 
 export type ProductFormState = {
   categoryId: string
@@ -65,13 +70,8 @@ export const validateProductField = (field: ProductFormField, value: string): st
   }
 
   if (field === 'quantity') {
-    const trimmed = value.trim()
-    if (!/^\d+$/.test(trimmed)) {
-      return 'Ingrese un stock válido (0 o mayor, solo enteros).'
-    }
-    const parsed = Number(trimmed)
-    if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > MAX_ITEM_QUANTITY) {
-      return `Ingrese un stock entre 0 y ${MAX_ITEM_QUANTITY}.`
+    if (parseNonNegativeInteger(value, MAX_ITEM_QUANTITY) === null) {
+      return `Ingrese un stock válido (entero entre 0 y ${MAX_ITEM_QUANTITY}).`
     }
   }
 
@@ -111,8 +111,14 @@ export const buildProductPayload = (
   categories: Category[],
   suppliers: Supplier[],
 ): ProductPayload => {
-  const stock = Number.parseInt(formData.quantity.trim(), 10)
-  const unitCents = parseMoneyToCents(formData.unitPrice) ?? 0
+  const stock = parseNonNegativeInteger(formData.quantity, MAX_ITEM_QUANTITY)
+  if (stock === null) {
+    throw new RangeError(`El stock debe ser un entero entre 0 y ${MAX_ITEM_QUANTITY}.`)
+  }
+  const unitCents = parseMoneyToCents(formData.unitPrice)
+  if (unitCents === null || unitCents <= 0) {
+    throw new RangeError('El precio unitario debe ser un monto válido mayor a 0.')
+  }
   const categoryId = formData.categoryId || categories[0]?.id || categories[0]?._id || ''
   const supplierId = formData.supplierId || suppliers[0]?.id || suppliers[0]?._id || ''
 
@@ -121,7 +127,7 @@ export const buildProductPayload = (
     categoryId: resolveId(categoryId),
     supplierId: resolveId(supplierId),
     unitPrice: centsToAmount(unitCents),
-    quantity: Number.isSafeInteger(stock) && stock >= 0 ? stock : 0,
+    quantity: stock,
     state: stock === 0 ? INACTIVE_STATE : ACTIVE_STATE,
     expirationDate: formData.expirationDate,
   }

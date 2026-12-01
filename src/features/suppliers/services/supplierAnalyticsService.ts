@@ -1,4 +1,10 @@
 import analyticsApi from '../../../shared/api/analyticsApi'
+import {
+  parseAnalyticsArray,
+  readAnalyticsInteger,
+  readAnalyticsString,
+  type JsonRecord,
+} from '../../../shared/api/analyticsParsers'
 
 export interface SupplierRegionSummary {
   region: string
@@ -33,57 +39,66 @@ export interface SupplierAnalytics {
   completeness: SupplierCompletenessSummary[]
 }
 
-const parseSummaryList = <T extends object>(
-  value: unknown,
-  endpoint: string,
-  fields: Array<keyof T>,
-): T[] => {
-  if (!Array.isArray(value)) {
-    throw new Error(`Contrato inválido en ${endpoint}: se esperaba una lista.`)
-  }
-
-  return value.map((entry, index) => {
-    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
-      throw new Error(`Contrato inválido en ${endpoint}[${index}]: se esperaba un objeto.`)
-    }
-
-    const record = entry as Record<string, unknown>
-    const result: Record<string, unknown> = {}
-    for (const field of fields) {
-      const key = String(field)
-      const fieldValue = record[key]
-      const isCount = field === 'supplier_count' || field === 'contacts_count'
-      if (
-        isCount
-          ? typeof fieldValue !== 'number' || !Number.isInteger(fieldValue) || fieldValue < 0
-          : typeof fieldValue !== 'string'
-      ) {
-        throw new Error(`Contrato inválido en ${endpoint}[${index}].${key}.`)
-      }
-      result[key] = fieldValue
-    }
-    return result as T
-  })
-}
-
-const getSummary = async <T extends object>(path: string, fields: Array<keyof T>): Promise<T[]> => {
+const getSummary = async <T>(
+  path: string,
+  mapEntry: (record: JsonRecord, endpoint: string, index: number) => T,
+): Promise<T[]> => {
   const response = await analyticsApi.get<unknown>(path)
-  return parseSummaryList(response.data, `GET ${path}`, fields)
+  return parseAnalyticsArray(response.data, `GET ${path}`, mapEntry)
 }
+
+const parseRegionSummaryEntry = (
+  record: JsonRecord,
+  endpoint: string,
+  index: number,
+): SupplierRegionSummary => ({
+  region: readAnalyticsString(record, 'region', endpoint, index),
+  supplier_count: readAnalyticsInteger(record, 'supplier_count', endpoint, index),
+})
+
+const parseProvinceSummaryEntry = (
+  record: JsonRecord,
+  endpoint: string,
+  index: number,
+): SupplierProvinceSummary => ({
+  province: readAnalyticsString(record, 'province', endpoint, index),
+  supplier_count: readAnalyticsInteger(record, 'supplier_count', endpoint, index),
+})
+
+const parseContactsSummaryEntry = (
+  record: JsonRecord,
+  endpoint: string,
+  index: number,
+): SupplierContactsSummary => ({
+  contacts_count: readAnalyticsInteger(record, 'contacts_count', endpoint, index),
+  supplier_count: readAnalyticsInteger(record, 'supplier_count', endpoint, index),
+})
+
+const parseContactCoverageSummaryEntry = (
+  record: JsonRecord,
+  endpoint: string,
+  index: number,
+): SupplierContactCoverageSummary => ({
+  contact_status: readAnalyticsString(record, 'contact_status', endpoint, index),
+  supplier_count: readAnalyticsInteger(record, 'supplier_count', endpoint, index),
+})
+
+const parseCompletenessSummaryEntry = (
+  record: JsonRecord,
+  endpoint: string,
+  index: number,
+): SupplierCompletenessSummary => ({
+  profile_status: readAnalyticsString(record, 'profile_status', endpoint, index),
+  supplier_count: readAnalyticsInteger(record, 'supplier_count', endpoint, index),
+})
 
 export const getSupplierAnalytics = async (): Promise<SupplierAnalytics> => {
   const [regions, provinces, contacts, contactCoverage, completeness] = await Promise.all([
-    getSummary<SupplierRegionSummary>('/suppliers/analytics/region-summary', ['region', 'supplier_count']),
-    getSummary<SupplierProvinceSummary>('/suppliers/analytics/province-summary', ['province', 'supplier_count']),
-    getSummary<SupplierContactsSummary>('/suppliers/analytics/contacts-summary', ['contacts_count', 'supplier_count']),
-    getSummary<SupplierContactCoverageSummary>(
-      '/suppliers/analytics/contact-coverage-summary',
-      ['contact_status', 'supplier_count'],
-    ),
-    getSummary<SupplierCompletenessSummary>(
-      '/suppliers/analytics/completeness-summary',
-      ['profile_status', 'supplier_count'],
-    ),
+    getSummary('/suppliers/analytics/region-summary', parseRegionSummaryEntry),
+    getSummary('/suppliers/analytics/province-summary', parseProvinceSummaryEntry),
+    getSummary('/suppliers/analytics/contacts-summary', parseContactsSummaryEntry),
+    getSummary('/suppliers/analytics/contact-coverage-summary', parseContactCoverageSummaryEntry),
+    getSummary('/suppliers/analytics/completeness-summary', parseCompletenessSummaryEntry),
   ])
 
   return { regions, provinces, contacts, contactCoverage, completeness }

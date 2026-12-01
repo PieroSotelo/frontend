@@ -7,6 +7,7 @@ import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
 import { ACTIVE_STATE } from '../../../shared/constants/domain';
 import { formatCurrency, formatDateUTC } from '../../../shared/utils/formatters';
 import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
+import { OperationNotice } from '../../../shared/components/OperationNotice';
 import { PaginationControls } from '../../../shared/components/PaginationControls';
 import {
   activateActionButtonClass,
@@ -37,8 +38,9 @@ export const ProductsPage = () => {
   const [statusFilter, setStatusFilter] = useState(/** @type {ProductStatusFilter} */ ('Todos'));
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(/** @type {Product | null} */ (null));
-  const [actionError, setActionError] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
+  const [operationNotice, setOperationNotice] = useState(
+    /** @type {import('../../../shared/components/OperationNotice').OperationNoticeState | null} */ (null),
+  );
   const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0);
 
   const filteredProducts = filterProducts(products, searchTerm, statusFilter);
@@ -52,20 +54,31 @@ export const ProductsPage = () => {
   } = usePagination(filteredProducts, JSON.stringify([searchTerm, statusFilter]));
 
   const handleOpenCreate = () => {
+    setOperationNotice(null);
     setEditingProduct(null);
     setIsModalOpen(true);
   };
 
   /** @param {Product} product */
   const handleOpenEdit = (product) => {
+    setOperationNotice(null);
     setEditingProduct(product);
     setIsModalOpen(true);
   };
 
+  const handleCancelModal = () => {
+    const actionLabel = editingProduct ? 'Edición' : 'Registro';
+    setIsModalOpen(false);
+    setEditingProduct(null);
+    setOperationNotice({
+      tone: 'info',
+      message: `${actionLabel} de producto cancelado. No se guardaron cambios.`,
+    });
+  };
+
   /** @param {ProductPayload} payload */
   const handleSaveProduct = async (payload) => {
-    setActionError('');
-    setSuccessMessage('');
+    setOperationNotice(null);
     try {
       if (editingProduct) {
         const id = editingProduct.id ?? editingProduct._id;
@@ -78,11 +91,12 @@ export const ProductsPage = () => {
       setIsModalOpen(false);
       const refreshed = await refetch();
       setAnalyticsRefreshKey((key) => key + 1);
-      setSuccessMessage(
-        refreshed
+      setOperationNotice({
+        tone: 'success',
+        message: refreshed
           ? `Producto ${editingProduct ? 'actualizado' : 'creado'} correctamente.`
           : 'Producto guardado, pero no se pudo actualizar la lista. Reintenta la carga.',
-      );
+      });
     } catch (saveError) {
       console.error('Error al guardar producto:', saveError);
       throw saveError;
@@ -93,10 +107,15 @@ export const ProductsPage = () => {
   const handleDeleteOrToggle = async (product) => {
     const isActive = product.state === ACTIVE_STATE;
     const productName = product.name || 'este producto';
-    if (isActive && !window.confirm(`¿Estás seguro de que deseas desactivar ${productName}?`)) return;
+    if (isActive && !window.confirm(`¿Estás seguro de que deseas desactivar ${productName}?`)) {
+      setOperationNotice({
+        tone: 'info',
+        message: `Desactivación de ${productName} cancelada. No se realizaron cambios.`,
+      });
+      return;
+    }
 
-    setActionError('');
-    setSuccessMessage('');
+    setOperationNotice(null);
     try {
       if (isActive) {
         const id = product.id ?? product._id;
@@ -109,14 +128,18 @@ export const ProductsPage = () => {
       }
       const refreshed = await refetch();
       setAnalyticsRefreshKey((key) => key + 1);
-      setSuccessMessage(
-        refreshed
+      setOperationNotice({
+        tone: 'success',
+        message: refreshed
           ? `Producto ${isActive ? 'desactivado' : 'reactivado'} correctamente.`
           : 'La operación se completó, pero no se pudo actualizar la lista. Reintenta la carga.',
-      );
+      });
     } catch (error) {
       console.error('Error al cambiar el estado del producto:', error);
-      setActionError(getApiErrorMessage(error, 'No se pudo cambiar el estado del producto.'));
+      setOperationNotice({
+        tone: 'error',
+        message: getApiErrorMessage(error, 'No se pudo cambiar el estado del producto.'),
+      });
     }
   };
 
@@ -137,16 +160,7 @@ export const ProductsPage = () => {
 
       {/* Tabla CRUD */}
       <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 space-y-4">
-        {actionError && (
-          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
-            {actionError}
-          </div>
-        )}
-        {successMessage && (
-          <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-xs font-medium text-green-700">
-            {successMessage}
-          </div>
-        )}
+        <OperationNotice notice={operationNotice} />
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <h2 className="text-base font-bold text-gray-800">Gestión de Productos</h2>
           <button
@@ -306,7 +320,7 @@ export const ProductsPage = () => {
       {isModalOpen && (
         <ProductModal
           isOpen={isModalOpen}
-          onClose={() => setIsModalOpen(false)}
+          onClose={handleCancelModal}
           onSave={handleSaveProduct}
           productToEdit={editingProduct}
           key={editingProduct?.id ?? editingProduct?._id ?? 'new'}

@@ -6,6 +6,7 @@ import { Search, Plus } from 'lucide-react';
 import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage';
 import { ACTIVE_STATE } from '../../../shared/constants/domain';
 import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
+import { OperationNotice } from '../../../shared/components/OperationNotice';
 import { PaginationControls } from '../../../shared/components/PaginationControls';
 import {
   activateActionButtonClass,
@@ -34,8 +35,9 @@ export const SuppliersPage = () => {
   const [statusFilter, setStatusFilter] = useState('Todos');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState(/** @type {Supplier | null} */ (null));
-  const [actionError, setActionError] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
+  const [operationNotice, setOperationNotice] = useState(
+    /** @type {import('../../../shared/components/OperationNotice').OperationNoticeState | null} */ (null),
+  );
   const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0);
 
   const filteredSuppliers = (suppliers || []).filter((item) => {
@@ -63,20 +65,31 @@ export const SuppliersPage = () => {
   } = usePagination(filteredSuppliers, JSON.stringify([searchTerm, statusFilter]));
 
   const handleOpenCreate = () => {
+    setOperationNotice(null);
     setEditingSupplier(null);
     setIsModalOpen(true);
   };
 
   /** @param {Supplier} supplier */
   const handleOpenEdit = (supplier) => {
+    setOperationNotice(null);
     setEditingSupplier(supplier);
     setIsModalOpen(true);
   };
 
+  const handleCancelModal = () => {
+    const actionLabel = editingSupplier ? 'Edición' : 'Registro';
+    setIsModalOpen(false);
+    setEditingSupplier(null);
+    setOperationNotice({
+      tone: 'info',
+      message: `${actionLabel} de proveedor cancelado. No se guardaron cambios.`,
+    });
+  };
+
   /** @param {SupplierPayload} payload */
   const handleSaveSupplier = async (payload) => {
-    setActionError('');
-    setSuccessMessage('');
+    setOperationNotice(null);
     try {
       if (editingSupplier) {
         const id = editingSupplier.id ?? editingSupplier._id;
@@ -89,11 +102,12 @@ export const SuppliersPage = () => {
       setIsModalOpen(false);
       const refreshed = await refetch();
       setAnalyticsRefreshKey((key) => key + 1);
-      setSuccessMessage(
-        refreshed
+      setOperationNotice({
+        tone: 'success',
+        message: refreshed
           ? `Proveedor ${editingSupplier ? 'actualizado' : 'creado'} correctamente.`
           : 'Proveedor guardado, pero no se pudo actualizar la lista. Reintenta la carga.',
-      );
+      });
     } catch (saveError) {
       console.error('Error al guardar proveedor:', saveError);
       throw saveError;
@@ -104,10 +118,15 @@ export const SuppliersPage = () => {
   const handleDeleteOrToggle = async (supplier) => {
     const isActive = supplier.state === ACTIVE_STATE;
     const supplierName = supplier.commercialName || 'este proveedor';
-    if (isActive && !window.confirm(`¿Estás seguro de que deseas desactivar ${supplierName}?`)) return;
+    if (isActive && !window.confirm(`¿Estás seguro de que deseas desactivar ${supplierName}?`)) {
+      setOperationNotice({
+        tone: 'info',
+        message: `Desactivación de ${supplierName} cancelada. No se realizaron cambios.`,
+      });
+      return;
+    }
 
-    setActionError('');
-    setSuccessMessage('');
+    setOperationNotice(null);
     try {
       if (isActive) {
         const id = supplier.id ?? supplier._id;
@@ -120,14 +139,18 @@ export const SuppliersPage = () => {
       }
       const refreshed = await refetch();
       setAnalyticsRefreshKey((key) => key + 1);
-      setSuccessMessage(
-        refreshed
+      setOperationNotice({
+        tone: 'success',
+        message: refreshed
           ? `Proveedor ${isActive ? 'desactivado' : 'reactivado'} correctamente.`
           : 'La operación se completó, pero no se pudo actualizar la lista. Reintenta la carga.',
-      );
+      });
     } catch (error) {
       console.error('Error al cambiar el estado del proveedor:', error);
-      setActionError(getApiErrorMessage(error, 'No se pudo cambiar el estado del proveedor.'));
+      setOperationNotice({
+        tone: 'error',
+        message: getApiErrorMessage(error, 'No se pudo cambiar el estado del proveedor.'),
+      });
     }
   };
 
@@ -148,16 +171,7 @@ export const SuppliersPage = () => {
 
       {/* Tabla CRUD */}
       <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 space-y-4">
-        {actionError && (
-          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
-            {actionError}
-          </div>
-        )}
-        {successMessage && (
-          <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-xs font-medium text-green-700">
-            {successMessage}
-          </div>
-        )}
+        <OperationNotice notice={operationNotice} />
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <h2 className="text-base font-bold text-gray-800">Gestión de Proveedores</h2>
           <button
@@ -306,7 +320,7 @@ export const SuppliersPage = () => {
       {isModalOpen && (
         <SupplierModal
           isOpen={isModalOpen}
-          onClose={() => setIsModalOpen(false)}
+          onClose={handleCancelModal}
           onSave={handleSaveSupplier}
           supplierToEdit={editingSupplier}
           key={editingSupplier?.id ?? editingSupplier?._id ?? 'new'}

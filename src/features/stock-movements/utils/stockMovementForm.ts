@@ -82,11 +82,17 @@ export const validateStockMovementForm = (
 
 export const buildStockMovementPayload = (
   formData: StockMovementFormState,
-): StockMovementPayload => ({
-  movementType: formData.movementType.trim(),
-  quantity: parsePositiveInteger(formData.quantity, MAX_ITEM_QUANTITY) ?? 1,
-  reason: formData.reason.trim(),
-  personId: formData.personId.trim(),
-  productId: formData.productId.trim(),
-  warehouseId: formData.warehouseId.trim(),
-})
+): StockMovementPayload => {
+  const quantity = parsePositiveInteger(formData.quantity, MAX_ITEM_QUANTITY)
+  if (quantity === null) {
+    throw new RangeError(`La cantidad debe ser un entero entre 1 y ${MAX_ITEM_QUANTITY}.`)
+  }
+  return {
+    movementType: formData.movementType.trim(),
+    quantity,
+    reason: formData.reason.trim(),
+    personId: formData.personId.trim(),
+    productId: formData.productId.trim(),
+    warehouseId: formData.warehouseId.trim(),
+  }
+}

@@ -1,4 +1,11 @@
 import analyticsApi from '../shared/api/analyticsApi'
+import {
+  parseAnalyticsArray,
+  readAnalyticsInteger,
+  readAnalyticsNumber,
+  readAnalyticsString,
+  type JsonRecord,
+} from '../shared/api/analyticsParsers'
 
 export interface MonthlySalesSummary {
   period: string
@@ -29,91 +36,65 @@ export interface SalesAnalytics {
   paymentMethods: PaymentMethodSummary[]
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const parseSummaryList = <T extends object>(
-  value: unknown,
-  endpoint: string,
-  stringFields: Array<keyof T>,
-  numberFields: Array<keyof T>,
-  integerFields: Array<keyof T> = [],
-): T[] => {
-  if (!Array.isArray(value)) {
-    throw new Error(`Contrato inválido en ${endpoint}: se esperaba una lista.`)
-  }
-
-  return value.map((entry, index) => {
-    if (!isRecord(entry)) {
-      throw new Error(`Contrato inválido en ${endpoint}[${index}].`)
-    }
-
-    const result: Record<string, unknown> = {}
-    for (const field of stringFields) {
-      const key = String(field)
-      if (typeof entry[key] !== 'string') {
-        throw new Error(`Contrato inválido en ${endpoint}[${index}].${key}.`)
-      }
-      result[key] = entry[key]
-    }
-    for (const field of numberFields) {
-      const key = String(field)
-      const fieldValue = entry[key]
-      if (typeof fieldValue !== 'number' || !Number.isFinite(fieldValue) || fieldValue < 0) {
-        throw new Error(`Contrato inválido en ${endpoint}[${index}].${key}.`)
-      }
-      if (integerFields.includes(field) && !Number.isInteger(fieldValue)) {
-        throw new Error(`Contrato inválido en ${endpoint}[${index}].${key}.`)
-      }
-      result[key] = fieldValue
-    }
-    return result as T
-  })
-}
-
-const getSummary = async <T extends object>(
+const getAnalyticsSummary = async <T>(
   path: string,
-  stringFields: Array<keyof T>,
-  numberFields: Array<keyof T>,
-  integerFields: Array<keyof T> = [],
+  mapEntry: (record: JsonRecord, endpoint: string, index: number) => T,
   params?: Record<string, number>,
 ): Promise<T[]> => {
   const response = await analyticsApi.get<unknown>(path, { params })
-  return parseSummaryList(response.data, `GET ${path}`, stringFields, numberFields, integerFields)
+  return parseAnalyticsArray(response.data, `GET ${path}`, mapEntry)
 }
+
+const parseMonthlySalesEntry = (
+  record: JsonRecord,
+  endpoint: string,
+  index: number,
+): MonthlySalesSummary => ({
+  period: readAnalyticsString(record, 'period', endpoint, index),
+  order_count: readAnalyticsInteger(record, 'order_count', endpoint, index),
+  sales_total: readAnalyticsNumber(record, 'sales_total', endpoint, index),
+})
+
+const parsePaymentMethodEntry = (
+  record: JsonRecord,
+  endpoint: string,
+  index: number,
+): PaymentMethodSummary => ({
+  payment_method: readAnalyticsString(record, 'payment_method', endpoint, index),
+  order_count: readAnalyticsInteger(record, 'order_count', endpoint, index),
+  sales_total: readAnalyticsNumber(record, 'sales_total', endpoint, index),
+})
+
+const parseStockWarehouseEntry = (
+  record: JsonRecord,
+  endpoint: string,
+  index: number,
+): StockWarehouseSummary => ({
+  warehouse_id: readAnalyticsString(record, 'warehouse_id', endpoint, index),
+  product_count: readAnalyticsInteger(record, 'product_count', endpoint, index),
+  total_quantity: readAnalyticsInteger(record, 'total_quantity', endpoint, index),
+})
+
+const parseMovementTypeEntry = (
+  record: JsonRecord,
+  endpoint: string,
+  index: number,
+): MovementTypeSummary => ({
+  movement_type: readAnalyticsString(record, 'movement_type', endpoint, index),
+  movement_count: readAnalyticsInteger(record, 'movement_count', endpoint, index),
+  total_quantity: readAnalyticsInteger(record, 'total_quantity', endpoint, index),
+})
 
 export const getSalesAnalytics = async (): Promise<SalesAnalytics> => {
   const [monthly, paymentMethods] = await Promise.all([
-    getSummary<MonthlySalesSummary>(
-      '/sales/analytics/monthly-summary',
-      ['period'],
-      ['order_count', 'sales_total'],
-      ['order_count'],
-      { months: 12 },
-    ),
-    getSummary<PaymentMethodSummary>(
-      '/sales/analytics/payment-method-summary',
-      ['payment_method'],
-      ['order_count', 'sales_total'],
-      ['order_count'],
-      { months: 12 },
-    ),
+    getAnalyticsSummary('/sales/analytics/monthly-summary', parseMonthlySalesEntry, { months: 12 }),
+    getAnalyticsSummary('/sales/analytics/payment-method-summary', parsePaymentMethodEntry, { months: 12 }),
   ])
   return { monthly, paymentMethods }
 }
 
 export const getStockAnalytics = (): Promise<StockWarehouseSummary[]> =>
-  getSummary<StockWarehouseSummary>(
-    '/stocks/analytics/warehouse-summary',
-    ['warehouse_id'],
-    ['product_count', 'total_quantity'],
-    ['product_count', 'total_quantity'],
-  )
+  getAnalyticsSummary('/stocks/analytics/warehouse-summary', parseStockWarehouseEntry)
 
 export const getMovementAnalytics = (): Promise<MovementTypeSummary[]> =>
-  getSummary<MovementTypeSummary>(
-    '/stock-movements/analytics/type-summary',
-    ['movement_type'],
-    ['movement_count', 'total_quantity'],
-    ['movement_count', 'total_quantity'],
-  )
+  getAnalyticsSummary('/stock-movements/analytics/type-summary', parseMovementTypeEntry)

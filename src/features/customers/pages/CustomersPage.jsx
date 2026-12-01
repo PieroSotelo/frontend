@@ -7,6 +7,7 @@ import { PersonAnalyticsDashboard } from '../components/PersonAnalyticsDashboard
 import { useCustomers } from '../hooks/useCustomers';
 import { ACTIVE_STATE, INACTIVE_STATE } from '../../../shared/constants/domain';
 import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
+import { OperationNotice } from '../../../shared/components/OperationNotice';
 import { PaginationControls } from '../../../shared/components/PaginationControls';
 import {
   activateActionButtonClass,
@@ -36,14 +37,15 @@ export const CustomersPage = () => {
     deletePerson,
     restorePerson,
   } = useCustomers();
-  const [actionError, setActionError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('Todos');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPerson, setEditingPerson] = useState(/** @type {Person | null} */ (null));
   const [exporting, setExporting] = useState(false);
   const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0);
-  const [successMessage, setSuccessMessage] = useState('');
+  const [operationNotice, setOperationNotice] = useState(
+    /** @type {import('../../../shared/components/OperationNotice').OperationNoticeState | null} */ (null),
+  );
   const downloadTimer = useRef(/** @type {number | null} */ (null));
   const downloadUrl = useRef('');
 
@@ -81,12 +83,14 @@ export const CustomersPage = () => {
   }, []);
 
   const openCreate = () => {
+    setOperationNotice(null);
     setEditingPerson(null);
     setIsModalOpen(true);
   };
 
   /** @param {Person} person */
   const openEdit = (person) => {
+    setOperationNotice(null);
     setEditingPerson(person);
     setIsModalOpen(true);
   };
@@ -96,10 +100,18 @@ export const CustomersPage = () => {
     setEditingPerson(null);
   };
 
+  const handleCancelModal = () => {
+    const actionLabel = editingPerson ? 'Edición' : 'Registro';
+    closeModal();
+    setOperationNotice({
+      tone: 'info',
+      message: `${actionLabel} de persona cancelado. No se guardaron cambios.`,
+    });
+  };
+
   /** @param {PersonPayload} payload */
   const handleSave = async (payload) => {
-    setActionError('');
-    setSuccessMessage('');
+    setOperationNotice(null);
     try {
       if (editingPerson) {
         const id = editingPerson.id ?? editingPerson._id;
@@ -111,11 +123,12 @@ export const CustomersPage = () => {
       closeModal();
       const refreshed = await refetch();
       setAnalyticsRefreshKey((key) => key + 1);
-      setSuccessMessage(
-        refreshed
+      setOperationNotice({
+        tone: 'success',
+        message: refreshed
           ? `Persona ${editingPerson ? 'actualizada' : 'registrada'} correctamente.`
           : 'Persona guardada, pero no se pudo actualizar la lista. Reintenta la carga.',
-      );
+      });
     } catch (saveError) {
       console.error('Error al guardar persona:', saveError);
       throw saveError;
@@ -127,10 +140,15 @@ export const CustomersPage = () => {
     const isActive = person.state === ACTIVE_STATE;
     const fullName = [person.name, person.last_name || person.lastName].filter(Boolean).join(' ').trim();
     const personLabel = fullName || person.document_number || person.documentNumber || person.email || 'esta persona';
-    if (isActive && !window.confirm(`¿Estás seguro de que deseas desactivar a ${personLabel}?`)) return;
+    if (isActive && !window.confirm(`¿Estás seguro de que deseas desactivar a ${personLabel}?`)) {
+      setOperationNotice({
+        tone: 'info',
+        message: `Desactivación de ${personLabel} cancelada. No se realizaron cambios.`,
+      });
+      return;
+    }
 
-    setActionError('');
-    setSuccessMessage('');
+    setOperationNotice(null);
     try {
       if (isActive) {
         const id = person.id ?? person._id;
@@ -143,19 +161,20 @@ export const CustomersPage = () => {
       }
       const refreshed = await refetch();
       setAnalyticsRefreshKey((key) => key + 1);
-      setSuccessMessage(
-        refreshed
+      setOperationNotice({
+        tone: 'success',
+        message: refreshed
           ? `Persona ${isActive ? 'desactivada' : 'reactivada'} correctamente.`
           : 'La operación se completó, pero no se pudo actualizar la lista. Reintenta la carga.',
-      );
+      });
     } catch (error) {
       console.error('Error al cambiar el estado de la persona:', error);
-      setActionError(getApiErrorMessage(error));
+      setOperationNotice({ tone: 'error', message: getApiErrorMessage(error) });
     }
   };
 
   const handleExport = async () => {
-    setActionError('');
+    setOperationNotice(null);
     setExporting(true);
     try {
       const file = await exportPersonsExcel();
@@ -174,7 +193,7 @@ export const CustomersPage = () => {
       }, 1000);
     } catch (error) {
       console.error('Error al exportar personas:', error);
-      setActionError(getApiErrorMessage(error));
+      setOperationNotice({ tone: 'error', message: getApiErrorMessage(error) });
     } finally {
       setExporting(false);
     }
@@ -206,11 +225,7 @@ export const CustomersPage = () => {
       <PersonAnalyticsDashboard refreshKey={analyticsRefreshKey} />
 
       <section className="space-y-4 rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
-        {successMessage && (
-          <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-xs font-medium text-green-700">
-            {successMessage}
-          </div>
-        )}
+        <OperationNotice notice={operationNotice} />
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <h2 className="text-base font-bold text-gray-800">Directorio de Personas</h2>
           <button
@@ -251,14 +266,12 @@ export const CustomersPage = () => {
           </div>
         </div>
 
-        {(loadError || actionError) && (
+        {loadError && (
           <div role="alert" className="flex flex-col gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700 sm:flex-row sm:items-center sm:justify-between">
-            <span>{loadError || actionError}</span>
-            {loadError && (
-              <button type="button" onClick={refetch} className="font-bold underline">
-                Reintentar
-              </button>
-            )}
+            <span>{loadError}</span>
+            <button type="button" onClick={refetch} className="font-bold underline">
+              Reintentar
+            </button>
           </div>
         )}
 
@@ -360,7 +373,7 @@ export const CustomersPage = () => {
       {isModalOpen && (
         <CustomerModal
           isOpen={isModalOpen}
-          onClose={closeModal}
+          onClose={handleCancelModal}
           onSave={handleSave}
           personToEdit={editingPerson}
           key={editingPerson?.id ?? editingPerson?._id ?? 'new'}

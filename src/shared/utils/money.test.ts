@@ -4,6 +4,7 @@ import {
   MAX_ITEM_QUANTITY,
   multiplyCents,
   parseMoneyToCents,
+  parseNonNegativeInteger,
   parsePositiveInteger,
   sumCents,
 } from './money'
@@ -35,12 +36,18 @@ describe('money utilities', () => {
     expect(parseMoneyToCents('abc')).toBeNull()
   })
 
-  it('validates positive integer quantities with upper bounds', () => {
+  it('validates non-negative and positive integer quantities with upper bounds', () => {
     expect(parsePositiveInteger('1')).toBe(1)
     expect(parsePositiveInteger('25')).toBe(25)
     expect(parsePositiveInteger('0')).toBeNull()
     expect(parsePositiveInteger('-3')).toBeNull()
     expect(parsePositiveInteger('1.5')).toBeNull()
     expect(parsePositiveInteger(String(MAX_ITEM_QUANTITY + 1))).toBeNull()
+
+    expect(parseNonNegativeInteger('0')).toBe(0)
+    expect(parseNonNegativeInteger(String(MAX_ITEM_QUANTITY))).toBe(MAX_ITEM_QUANTITY)
+    expect(parseNonNegativeInteger('-1')).toBeNull()
+    expect(parseNonNegativeInteger('10abc')).toBeNull()
+    expect(parseNonNegativeInteger(String(MAX_ITEM_QUANTITY + 1))).toBeNull()
   })
 })
