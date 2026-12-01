@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  createStockMovement as createStockMovementRequest,
   getPersons,
   getProducts,
   getStockMovements,
   getWarehouses,
 } from '../services/stockMovementsService'
 import { getApiErrorMessage } from '../../../shared/api/getApiErrorMessage'
-import type { Person, Product, StockMovement, Warehouse } from '../../../shared/types/api'
+import type {
+  Person,
+  Product,
+  StockMovement,
+  StockMovementPayload,
+  Warehouse,
+} from '../../../shared/types/api'
 
 export const useStockMovements = () => {
   const [movements, setMovements] = useState<StockMovement[]>([])
@@ -51,5 +58,14 @@ export const useStockMovements = () => {
     }
   }, [loadData])
 
-  return { movements, people, products, warehouses, loading, error, loadData }
+  return {
+    movements,
+    people,
+    products,
+    warehouses,
+    loading,
+    error,
+    loadData,
+    createStockMovement: (payload: StockMovementPayload) => createStockMovementRequest(payload),
+  }
 }

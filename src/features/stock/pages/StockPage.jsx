@@ -1,26 +1,22 @@
 import React, { useMemo, useState } from 'react';
-import { Eye, Search, X } from 'lucide-react';
+import { Eye, Plus, Search, X } from 'lucide-react';
 import { useStock } from '../hooks/useStock';
+import { StockModal } from '../components/StockModal';
+import { STOCK_STATUSES } from '../utils/stockForm';
 import { formatDateTime } from '../../../shared/utils/formatters';
-import { ACTIVE_STATE, INACTIVE_STATE } from '../../../shared/constants/domain';
 import { useAccessibleDialog } from '../../../shared/hooks/useAccessibleDialog';
 import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagination';
 import { PaginationControls } from '../../../shared/components/PaginationControls';
 import {
-  entityStatusClasses,
   filterInputClass,
   filterSelectClass,
   iconActionButtonClass,
+  primaryActionButtonClass,
 } from '../../../shared/styles/controlClasses';
 /** @typedef {import('../../../shared/types/api').Stock} Stock */
+/** @typedef {import('../../../shared/types/api').StockPayload} StockPayload */
 
-const stockStatuses = [
-  { value: ACTIVE_STATE, label: 'Activo', badge: entityStatusClasses.active },
-  { value: INACTIVE_STATE, label: 'Inactivo', badge: entityStatusClasses.inactive },
-  { value: 'AVAILABLE', label: 'Disponible', badge: entityStatusClasses.active },
-  { value: 'OUT_OF_STOCK', label: 'Agotado', badge: entityStatusClasses.inactive },
-  { value: 'PENDING', label: 'En revisión', badge: 'bg-amber-100 text-amber-700' },
-];
+const stockStatuses = STOCK_STATUSES;
 /** @param {{id?: string | number, _id?: string} | null | undefined} record */
 const getId = (record) => record?.id ?? record?._id ?? '';
 /** @param {string | null | undefined} status */
@@ -30,10 +26,12 @@ const getStatus = (status) => stockStatuses.find((item) => item.value === status
 };
 
 export const StockPage = () => {
-  const { stocks, products, warehouses, loading, error, loadData } = useStock();
+  const { stocks, products, warehouses, loading, error, loadData, createStock } = useStock();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedStock, setSelectedStock] = useState(/** @type {Stock | null} */ (null));
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
   const stockDialogRef = useAccessibleDialog(Boolean(selectedStock), () => setSelectedStock(null));
 
   const productsById = useMemo(() => new Map(products.map((product) => [String(getId(product)), product])), [products]);
@@ -62,6 +60,29 @@ export const StockPage = () => {
     setPage,
   } = usePagination(filteredStocks, `${search}\u0000${statusFilter}`);
 
+  const handleOpenCreate = () => {
+    setSuccessMessage('');
+    setIsModalOpen(true);
+  };
+
+  /** @param {StockPayload} payload */
+  const handleSaveStock = async (payload) => {
+    setSuccessMessage('');
+    try {
+      await createStock(payload);
+      setIsModalOpen(false);
+      const refreshed = await loadData();
+      setSuccessMessage(
+        refreshed
+          ? 'Stock registrado correctamente.'
+          : 'Stock guardado, pero no se pudo actualizar la lista. Reintenta la carga.',
+      );
+    } catch (saveError) {
+      console.error('Error al registrar stock:', saveError);
+      throw saveError;
+    }
+  };
+
   return (
     <main className="space-y-6 p-6 md:p-8">
       <section className="flex flex-col gap-4 rounded-xl bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
@@ -75,8 +96,21 @@ export const StockPage = () => {
 
       <section className="space-y-4 rounded-xl bg-white p-6 shadow-sm">
         {error && <div role="alert" className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">{error}<button type="button" onClick={() => void loadData()} className="font-bold underline">Reintentar</button></div>}
+        {successMessage && (
+          <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-xs font-medium text-green-700">
+            {successMessage}
+          </div>
+        )}
         <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
           <h2 className="text-lg font-bold text-gray-900">Gestión de Stock</h2>
+          <button
+            type="button"
+            onClick={handleOpenCreate}
+            className={primaryActionButtonClass}
+          >
+            <Plus size={16} />
+            NUEVO STOCK
+          </button>
         </div>
 
         <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-[#fafafa] p-3 sm:flex-row sm:items-center">
@@ -97,14 +131,23 @@ export const StockPage = () => {
               <th className="px-3 py-3">ID</th><th className="px-3 py-3">Producto</th><th className="px-3 py-3">Almacén</th><th className="px-3 py-3">Cantidad</th><th className="px-3 py-3">Estado</th><th className="px-3 py-3">Última actualización</th><th className="px-3 py-3 text-center">Acciones</th>
             </tr></thead>
             <tbody className="divide-y divide-gray-100">
-              {loading ? <tr><td colSpan={7} className="py-8 text-center text-gray-400">Cargando stock...</td></tr>
-                : error ? <tr><td colSpan={7} className="py-8 text-center text-red-600">{error}</td></tr>
-                  : filteredStocks.length === 0 ? (
+              {error ? (
+                <tr>
+                  <td colSpan={7} className="py-8 text-center text-red-600">
+                    {stocks.length > 0 ? `No se pudo actualizar la lista de stock: ${error}` : error}
+                  </td>
+                </tr>
+              ) : loading ? <tr><td colSpan={7} className="py-8 text-center text-gray-400">Cargando stock...</td></tr>
+                : filteredStocks.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="py-8 text-center text-gray-400">
-                          {stocks.length === 0 ? 'Aún no hay registros de stock.' : 'No hay stock que coincida con los filtros.'}
-                          {stocks.length > 0 && (search.trim() || statusFilter !== 'all') && (
-                            <button type="button" onClick={() => { setSearch(''); setStatusFilter('all'); }} className="ml-2 font-bold underline">Limpiar filtros</button>
+                          {search.trim() || statusFilter !== 'all' ? (
+                            <>
+                              No hay stock que coincida con los filtros.
+                              <button type="button" onClick={() => { setSearch(''); setStatusFilter('all'); }} className="ml-2 font-bold underline">Limpiar filtros</button>
+                            </>
+                          ) : (
+                            'Aún no hay registros de stock.'
                           )}
                         </td>
                       </tr>
@@ -153,6 +196,15 @@ export const StockPage = () => {
             </div>
           </section>
         </div>
+      )}
+      {isModalOpen && (
+        <StockModal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          onSave={handleSaveStock}
+          products={products}
+          warehouses={warehouses}
+        />
       )}
     </main>
   );

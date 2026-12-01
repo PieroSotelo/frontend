@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowDownToLine, ArrowUpFromLine, Eye, Search, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, Eye, Plus, Search, X } from 'lucide-react';
 import { useStockMovements } from '../hooks/useStockMovements';
+import { StockMovementModal } from '../components/StockMovementModal';
 import {
   isStockMovementEntry,
   STOCK_MOVEMENT_TYPE_LABELS,
@@ -13,10 +14,12 @@ import {
   filterInputClass,
   iconActionButtonClass,
   movementStatusClasses,
+  primaryActionButtonClass,
 } from '../../../shared/styles/controlClasses';
 /** @typedef {import('../../../shared/types/api').Person} Person */
 /** @typedef {import('../../../shared/types/api').Product} Product */
 /** @typedef {import('../../../shared/types/api').StockMovement} StockMovement */
+/** @typedef {import('../../../shared/types/api').StockMovementPayload} StockMovementPayload */
 
 /** @param {{id?: string | number, _id?: string} | null | undefined} record */
 const getId = (record) => record?.id ?? record?._id ?? '';
@@ -28,9 +31,11 @@ const getProductName = (product) => product?.name || `ID: ${getId(product)}`;
 const getMovementTypeLabel = (type) => STOCK_MOVEMENT_TYPE_LABELS[type ?? ''] || type || '—';
 
 export const StockMovementsPage = () => {
-  const { movements, people, products, warehouses, loading, error, loadData } = useStockMovements();
+  const { movements, people, products, warehouses, loading, error, loadData, createStockMovement } = useStockMovements();
   const [search, setSearch] = useState('');
   const [selectedMovement, setSelectedMovement] = useState(/** @type {StockMovement | null} */ (null));
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
   const movementDialogRef = useAccessibleDialog(Boolean(selectedMovement), () => setSelectedMovement(null));
   const peopleById = useMemo(() => new Map(people.map((person) => [String(getId(person)), person])), [people]);
   const productsById = useMemo(() => new Map(products.map((product) => [String(getId(product)), product])), [products]);
@@ -62,6 +67,29 @@ export const StockMovementsPage = () => {
     setPage,
   } = usePagination(filteredMovements, search);
 
+  const handleOpenCreate = () => {
+    setSuccessMessage('');
+    setIsModalOpen(true);
+  };
+
+  /** @param {StockMovementPayload} payload */
+  const handleSaveMovement = async (payload) => {
+    setSuccessMessage('');
+    try {
+      await createStockMovement(payload);
+      setIsModalOpen(false);
+      const refreshed = await loadData();
+      setSuccessMessage(
+        refreshed
+          ? 'Movimiento de stock registrado correctamente.'
+          : 'Movimiento guardado, pero no se pudo actualizar la lista. Reintenta la carga.',
+      );
+    } catch (saveError) {
+      console.error('Error al registrar movimiento de stock:', saveError);
+      throw saveError;
+    }
+  };
+
   return (
     <main className="relative space-y-6 p-6 md:p-8">
       <section className="flex flex-col gap-4 rounded-xl bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
@@ -75,8 +103,21 @@ export const StockMovementsPage = () => {
 
       <section className="space-y-4 rounded-xl bg-white p-6 shadow-sm">
         {error && <div role="alert" className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">{error}<button type="button" onClick={() => void loadData()} className="font-bold underline">Reintentar</button></div>}
+        {successMessage && (
+          <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-xs font-medium text-green-700">
+            {successMessage}
+          </div>
+        )}
         <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
           <h2 className="text-lg font-bold text-gray-900">Movimientos de Stock (Kárdex)</h2>
+          <button
+            type="button"
+            onClick={handleOpenCreate}
+            className={primaryActionButtonClass}
+          >
+            <Plus size={16} />
+            NUEVO MOVIMIENTO
+          </button>
         </div>
 
         <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-[#fafafa] px-3 py-2">
@@ -90,14 +131,23 @@ export const StockMovementsPage = () => {
               <th className="px-3 py-3">ID</th><th className="px-3 py-3">Tipo</th><th className="px-3 py-3">Cantidad</th><th className="px-3 py-3">Motivo</th><th className="px-3 py-3">Producto</th><th className="px-3 py-3">Persona</th><th className="px-3 py-3">Almacén</th><th className="px-3 py-3">Fecha</th><th className="px-3 py-3"></th>
             </tr></thead>
             <tbody className="divide-y divide-gray-100">
-              {loading ? <tr><td colSpan={9} className="py-8 text-center text-gray-400">Cargando movimientos...</td></tr>
-                : error ? <tr><td colSpan={9} className="py-8 text-center text-red-600">{error}</td></tr>
-                  : filteredMovements.length === 0 ? (
+              {error ? (
+                <tr>
+                  <td colSpan={9} className="py-8 text-center text-red-600">
+                    {movements.length > 0 ? `No se pudo actualizar la lista de movimientos: ${error}` : error}
+                  </td>
+                </tr>
+              ) : loading ? <tr><td colSpan={9} className="py-8 text-center text-gray-400">Cargando movimientos...</td></tr>
+                : filteredMovements.length === 0 ? (
                       <tr>
                         <td colSpan={9} className="py-8 text-center text-gray-400">
-                          {movements.length === 0 ? 'Aún no hay movimientos de stock.' : 'No hay movimientos que coincidan con la búsqueda.'}
-                          {movements.length > 0 && search.trim() && (
-                            <button type="button" onClick={() => setSearch('')} className="ml-2 font-bold underline">Limpiar búsqueda</button>
+                          {search.trim() ? (
+                            <>
+                              No hay movimientos que coincidan con la búsqueda.
+                              <button type="button" onClick={() => setSearch('')} className="ml-2 font-bold underline">Limpiar búsqueda</button>
+                            </>
+                          ) : (
+                            'Aún no hay movimientos de stock.'
                           )}
                         </td>
                       </tr>
@@ -150,6 +200,16 @@ export const StockMovementsPage = () => {
             </div>
           </section>
         </div>
+      )}
+      {isModalOpen && (
+        <StockMovementModal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          onSave={handleSaveMovement}
+          people={people}
+          products={products}
+          warehouses={warehouses}
+        />
       )}
     </main>
   );

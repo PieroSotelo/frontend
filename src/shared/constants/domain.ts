@@ -93,6 +93,11 @@ export const STOCK_MOVEMENT_TYPE_LABELS: Record<string, string> = {
   [STOCK_MOVEMENT_TYPE.EXIT_EN]: 'Salida',
 }
 
+export const STOCK_MOVEMENT_OPTIONS = [
+  { value: STOCK_MOVEMENT_TYPE.ENTRY_ES, label: STOCK_MOVEMENT_TYPE_LABELS[STOCK_MOVEMENT_TYPE.ENTRY_ES] },
+  { value: STOCK_MOVEMENT_TYPE.EXIT_ES, label: STOCK_MOVEMENT_TYPE_LABELS[STOCK_MOVEMENT_TYPE.EXIT_ES] },
+] as const
+
 export const isStockMovementEntry = (type: string | null | undefined): boolean =>
   typeof type === 'string' && STOCK_MOVEMENT_ENTRY_TYPES.includes(type)
 

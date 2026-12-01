@@ -1,4 +1,5 @@
 export {
+  createStockMovement,
   getPersons,
   getProducts,
   getStockMovements,

@@ -1,14 +1,12 @@
 // @ts-check
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Eye, Plus, Printer, Search, X } from 'lucide-react';
 import { useSales } from '../hooks/useSales';
+import { SaleOrderForm } from '../components/SaleOrderForm';
 import {
   ACTIVE_STATE,
-  DELIVERY_TYPES,
   DELIVERY_TYPE_LABELS,
-  MAX_SALE_ITEMS,
   PAYMENT_METHOD_LABELS,
-  PAYMENT_METHODS,
   PERSON_ROLE,
 } from '../../../shared/constants/domain';
 import { formatCurrency, formatDateTime } from '../../../shared/utils/formatters';
@@ -17,16 +15,9 @@ import { usePagination, DEFAULT_PAGE_SIZE } from '../../../shared/hooks/usePagin
 import { PaginationControls } from '../../../shared/components/PaginationControls';
 import {
   filterInputClass,
-  formFieldClass,
   primaryActionButtonClass,
   retryButtonClass,
-  secondaryActionButtonClass,
 } from '../../../shared/styles/controlClasses';
-import {
-  buildSaleOrderPayload,
-  createEmptySaleItem,
-  validateSaleDraft,
-} from '../utils/salesForm';
 import {
   createSaleLookupMaps,
   filterSales,
@@ -37,44 +28,31 @@ import {
 
 /** @typedef {import('../../../shared/types/api').EntityId} EntityId */
 /** @typedef {import('../../../shared/types/api').SaleOrder} SaleOrder */
-/** @typedef {{clientId: string; productId: string; quantity: string}} SaleDraftItem */
-/** @typedef {{personId: string; warehouseId: string; deliveryType: string; paymentMethod: string; notes: string; items: SaleDraftItem[]}} SaleDraft */
-/** @typedef {{ status: 'idle' } | { status: 'saving' } | { status: 'error'; message: string }} SaleOperationState */
 
 const deliveryLabels = DELIVERY_TYPE_LABELS;
 const paymentLabels = PAYMENT_METHOD_LABELS;
-const fieldClass = formFieldClass;
-
 const getId = getEntityId;
 
 export const SalesPage = () => {
   const { sales, people, products, warehouses, loading, error, loadData, registerSale } = useSales();
-  const itemIdPrefix = React.useId();
-  /** @param {string} clientId */
-  const createSaleItem = (clientId) => ({ clientId, productId: '', quantity: '1' });
-  const [nextItemId, setNextItemId] = useState(1);
   const [search, setSearch] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [selectedSaleId, setSelectedSaleId] = useState(/** @type {EntityId | null} */ (null));
-  const [form, setForm] = useState(/** @type {SaleDraft} */ ({
-    personId: '',
-    warehouseId: '',
-    deliveryType: '',
-    paymentMethod: '',
-    notes: '',
-    items: [createSaleItem(`${itemIdPrefix}-0`)],
-  }));
-  const [operationState, setOperationState] = useState(/** @type {SaleOperationState} */ ({ status: 'idle' }));
-  const saving = operationState.status === 'saving';
-  const formError = operationState.status === 'error' ? operationState.message : '';
-  const [fieldErrors, setFieldErrors] = useState(/** @type {Record<string, string>} */ ({}));
   const [notice, setNotice] = useState('');
-  const savingRef = useRef(false);
   const saleDialogRef = useAccessibleDialog(Boolean(selectedSaleId), () => setSelectedSaleId(null));
 
-  const activePeople = useMemo(() => people.filter((person) => person.role === PERSON_ROLE.CLIENT && person.state === ACTIVE_STATE), [people]);
-  const activeProducts = useMemo(() => products.filter((product) => product.state === ACTIVE_STATE), [products]);
-  const activeWarehouses = useMemo(() => warehouses.filter((warehouse) => warehouse.state === ACTIVE_STATE), [warehouses]);
+  const activePeople = useMemo(
+    () => people.filter((person) => person.role === PERSON_ROLE.CLIENT && person.state === ACTIVE_STATE),
+    [people],
+  );
+  const activeProducts = useMemo(
+    () => products.filter((product) => product.state === ACTIVE_STATE),
+    [products],
+  );
+  const activeWarehouses = useMemo(
+    () => warehouses.filter((warehouse) => warehouse.state === ACTIVE_STATE),
+    [warehouses],
+  );
   const { peopleById, productsById, warehousesById } = useMemo(
     () => createSaleLookupMaps(people, products, warehouses),
     [people, products, warehouses],
@@ -97,80 +75,14 @@ export const SalesPage = () => {
     setPage,
   } = usePagination(filteredSales, search);
 
-  const resetForm = () => {
-    setForm({
-      personId: '',
-      warehouseId: '',
-      deliveryType: '',
-      paymentMethod: '',
-      notes: '',
-      items: [createSaleItem(`${itemIdPrefix}-0`)],
-    });
-    setFieldErrors({});
-    setOperationState({ status: 'idle' });
-  };
-
-  /**
-   * @param {string} clientId
-   * @param {'productId' | 'quantity'} key
-   * @param {string} value
-   */
-  const updateItem = (clientId, key, value) => {
-    setForm((current) => ({
-      ...current,
-      items: current.items.map((item) => item.clientId === clientId ? { ...item, [key]: value } : item),
-    }));
-    setFieldErrors((current) => {
-      const next = { ...current };
-      delete next[`item-${clientId}-${key}`];
-      return next;
-    });
-  };
-
-  const addItem = () => {
-    if (form.items.length >= MAX_SALE_ITEMS) {
-      setOperationState({ status: 'error', message: `Máximo ${MAX_SALE_ITEMS} productos por venta.` });
-      return;
-    }
-    setOperationState((current) => (current.status === 'error' ? { status: 'idle' } : current));
-    const clientId = `${itemIdPrefix}-${nextItemId}`;
-    setNextItemId((current) => current + 1);
-    setForm((current) => ({ ...current, items: [...current.items, createEmptySaleItem(clientId)] }));
-  };
-
-  /** @param {React.FormEvent<HTMLFormElement>} event */
-  const submitSale = async (event) => {
-    event.preventDefault();
-    if (savingRef.current) return;
-    setNotice('');
-    const validation = validateSaleDraft(form);
-    setFieldErrors(validation.errors);
-    if (!validation.valid) {
-      setOperationState({ status: 'error', message: validation.formError });
-      return;
-    }
-
-    savingRef.current = true;
-    setOperationState({ status: 'saving' });
-    try {
-      const payload = buildSaleOrderPayload(form, productsById);
-      const result = await registerSale(payload);
-      if (!result.ok) {
-        setOperationState({ status: 'error', message: result.message });
-        return;
-      }
-
-      setFormOpen(false);
-      resetForm();
-      setNotice(
-        result.refreshed
-          ? 'La venta se registró correctamente.'
-          : 'La venta se registró, pero no se pudo actualizar la lista. Reintenta la carga.',
-      );
-    } finally {
-      savingRef.current = false;
-      setOperationState((current) => (current.status === 'saving' ? { status: 'idle' } : current));
-    }
+  /** @param {boolean} refreshed */
+  const handleSaleCreated = (refreshed) => {
+    setFormOpen(false);
+    setNotice(
+      refreshed
+        ? 'La venta se registró correctamente.'
+        : 'La venta se registró, pero no se pudo actualizar la lista. Reintenta la carga.',
+    );
   };
 
   /** @param {SaleOrder} sale */
@@ -187,101 +99,47 @@ export const SalesPage = () => {
           <p className="mt-1 text-xs font-medium text-gray-500">Registro y consulta de pedidos de venta</p>
         </div>
         <div className="rounded-lg bg-[#f1f8f1] px-4 py-3 text-xs text-[#2e7d32]">
-          <span className="font-bold">{sales.length}</span> ventas registradas
+          {loading ? 'Cargando ventas...' : error ? 'Error al cargar ventas' : (
+            <><span className="font-bold">{sales.length}</span> ventas registradas</>
+          )}
         </div>
       </section>
 
       <section className="space-y-4 rounded-xl bg-white p-6 shadow-sm">
-        {error && <div role="alert" className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">{error}<button type="button" onClick={() => void loadData()} className={retryButtonClass}>Reintentar</button></div>}
+        {error && (
+          <div role="alert" className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+            <span>{error}</span>
+            <button type="button" onClick={() => void loadData()} className={retryButtonClass}>Reintentar</button>
+          </div>
+        )}
         {notice && <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-xs font-medium text-green-700">{notice}</div>}
         <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
           <h2 className="text-lg font-bold text-gray-900">Gestión de Ventas</h2>
-          {!formOpen && <button type="button" onClick={() => { resetForm(); setFormOpen(true); }} className={primaryActionButtonClass}><Plus size={15} />NUEVA VENTA</button>}
+          {!formOpen && (
+            <button
+              type="button"
+              onClick={() => {
+                setNotice('');
+                setFormOpen(true);
+              }}
+              className={primaryActionButtonClass}
+            >
+              <Plus size={15} />
+              NUEVA VENTA
+            </button>
+          )}
         </div>
 
         {formOpen && (
-          <section role="region" aria-labelledby="sale-form-title" aria-busy={saving} className="max-h-[92vh] overflow-y-auto rounded-lg border border-gray-200">
-            <header className="flex items-center justify-between border-b border-gray-200 bg-[#f9f9f9] px-5 py-3">
-              <h3 id="sale-form-title" className="text-sm font-bold text-gray-900">Registrar Venta</h3>
-              <button type="button" onClick={() => setFormOpen(false)} aria-label="Cerrar formulario" className="text-lg text-gray-500 hover:text-gray-800"><X size={18} /></button>
-            </header>
-            <form noValidate onSubmit={submitSale} className="space-y-4 p-5">
-              {formError && <p id="sale-form-error" role="alert" className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">{formError}</p>}
-              <div className="grid gap-3 md:grid-cols-2">
-                <label className="space-y-1 text-[11px] font-bold uppercase tracking-wide text-gray-600">Cliente *
-                  <select required value={form.personId} aria-invalid={Boolean(fieldErrors.personId)} aria-describedby={fieldErrors.personId ? 'sale-person-error' : undefined} onChange={(event) => { setForm((current) => ({ ...current, personId: event.target.value })); setFieldErrors((current) => ({ ...current, personId: '' })); }} className={fieldClass}>
-                    <option value="">-- Seleccionar cliente --</option>
-                    {activePeople.map((person) => <option key={getId(person)} value={getId(person)}>{getPersonName(person)}</option>)}
-                  </select>
-                  {fieldErrors.personId && <span id="sale-person-error" className="block normal-case text-red-700">{fieldErrors.personId}</span>}
-                </label>
-                <label className="space-y-1 text-[11px] font-bold uppercase tracking-wide text-gray-600">Almacén *
-                  <select required value={form.warehouseId} aria-invalid={Boolean(fieldErrors.warehouseId)} aria-describedby={fieldErrors.warehouseId ? 'sale-warehouse-error' : undefined} onChange={(event) => { setForm((current) => ({ ...current, warehouseId: event.target.value })); setFieldErrors((current) => ({ ...current, warehouseId: '' })); }} className={fieldClass}>
-                    <option value="">-- Seleccionar almacén --</option>
-                    {activeWarehouses.map((warehouse) => <option key={getId(warehouse)} value={getId(warehouse)}>{warehouse.name}</option>)}
-                  </select>
-                  {fieldErrors.warehouseId && <span id="sale-warehouse-error" className="block normal-case text-red-700">{fieldErrors.warehouseId}</span>}
-                </label>
-                <label className="space-y-1 text-[11px] font-bold uppercase tracking-wide text-gray-600">Tipo de entrega *
-                  <select required value={form.deliveryType} aria-invalid={Boolean(fieldErrors.deliveryType)} aria-describedby={fieldErrors.deliveryType ? 'sale-delivery-error' : undefined} onChange={(event) => { setForm((current) => ({ ...current, deliveryType: event.target.value })); setFieldErrors((current) => ({ ...current, deliveryType: '' })); }} className={fieldClass}>
-                    <option value="">-- Seleccionar --</option>
-                    {DELIVERY_TYPES.map((deliveryType) => (
-                      <option key={deliveryType.value} value={deliveryType.value}>{deliveryType.label}</option>
-                    ))}
-                  </select>
-                  {fieldErrors.deliveryType && <span id="sale-delivery-error" className="block normal-case text-red-700">{fieldErrors.deliveryType}</span>}
-                </label>
-                <label className="space-y-1 text-[11px] font-bold uppercase tracking-wide text-gray-600">Método de pago *
-                  <select required value={form.paymentMethod} aria-invalid={Boolean(fieldErrors.paymentMethod)} aria-describedby={fieldErrors.paymentMethod ? 'sale-payment-error' : undefined} onChange={(event) => { setForm((current) => ({ ...current, paymentMethod: event.target.value })); setFieldErrors((current) => ({ ...current, paymentMethod: '' })); }} className={fieldClass}>
-                    <option value="">-- Seleccionar --</option>
-                  {PAYMENT_METHODS.map((method) => (
-                    <option key={method.value} value={method.value}>{method.label}</option>
-                  ))}
-                  </select>
-                  {fieldErrors.paymentMethod && <span id="sale-payment-error" className="block normal-case text-red-700">{fieldErrors.paymentMethod}</span>}
-                </label>
-              </div>
-              <label className="block space-y-1 text-[11px] font-bold uppercase tracking-wide text-gray-600">Notas
-                <input value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} maxLength={500} placeholder="Agregue un mensaje..." className={fieldClass} />
-              </label>
-              <div className="rounded-lg border border-[#e8f0e9] bg-[#f9fbf9] p-4">
-                <div className="mb-3 flex items-center justify-between">
-                  <h4 className="text-xs font-bold uppercase tracking-wide text-gray-600">Productos *</h4>
-                  <button type="button" onClick={addItem} className="rounded-md border border-[#c8e6c9] bg-[#e8f5e9] px-3 py-1.5 text-xs font-semibold text-[#2e7d32] hover:bg-[#c8e6c9]">+ Agregar producto</button>
-                </div>
-                <div className="space-y-2">
-                  {form.items.map((item) => {
-                    const selectedIds = form.items.filter((current) => current.clientId !== item.clientId).map((current) => current.productId);
-                    const productErrorId = `sale-item-${item.clientId}-product-error`;
-                    const quantityErrorId = `sale-item-${item.clientId}-quantity-error`;
-                    return (
-                      <div key={item.clientId} className="flex flex-col items-end gap-2 rounded-lg border border-[#e0ebe0] bg-white p-3 sm:flex-row">
-                        <label className="w-full flex-1 space-y-1 text-[10px] font-bold uppercase text-gray-500">Producto
-                          <select required value={item.productId} aria-invalid={Boolean(fieldErrors[`item-${item.clientId}-productId`])} aria-describedby={fieldErrors[`item-${item.clientId}-productId`] ? productErrorId : undefined} onChange={(event) => updateItem(item.clientId, 'productId', event.target.value)} className={fieldClass}>
-                            <option value="">-- Seleccionar producto --</option>
-                            {activeProducts.filter((product) => !selectedIds.includes(String(getId(product)))).map((product) => (
-                              <option key={getId(product)} value={getId(product)}>{product.name} · Stock: {product.quantity ?? 0}</option>
-                            ))}
-                          </select>
-                          {fieldErrors[`item-${item.clientId}-productId`] && <span id={productErrorId} className="block normal-case text-red-700">{fieldErrors[`item-${item.clientId}-productId`]}</span>}
-                        </label>
-                        <label className="w-full sm:w-36 space-y-1 text-[10px] font-bold uppercase text-gray-500">Cantidad
-                          <input required type="number" min="1" step="1" value={item.quantity} aria-invalid={Boolean(fieldErrors[`item-${item.clientId}-quantity`])} aria-describedby={fieldErrors[`item-${item.clientId}-quantity`] ? quantityErrorId : undefined} onChange={(event) => updateItem(item.clientId, 'quantity', event.target.value)} className={fieldClass} />
-                          {fieldErrors[`item-${item.clientId}-quantity`] && <span id={quantityErrorId} className="block normal-case text-red-700">{fieldErrors[`item-${item.clientId}-quantity`]}</span>}
-                        </label>
-                        <button type="button" aria-label={`Quitar producto ${item.productId || 'sin seleccionar'}`} disabled={form.items.length === 1} onClick={() => setForm((current) => ({ ...current, items: current.items.filter((currentItem) => currentItem.clientId !== item.clientId) }))} className="rounded-md bg-red-50 px-3 py-2.5 text-sm text-red-700 disabled:opacity-30">×</button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-              <div className="flex justify-end gap-2 border-t border-[#e8f0e9] pt-4">
-                <button type="button" onClick={() => setFormOpen(false)} className={secondaryActionButtonClass}>Descartar cambios</button>
-                <button type="submit" disabled={saving || !activePeople.length || !activeWarehouses.length || !activeProducts.length} className={primaryActionButtonClass}>{saving ? 'Guardando...' : 'Guardar Venta'}</button>
-              </div>
-              {(!activePeople.length || !activeWarehouses.length || !activeProducts.length) && <p className="text-right text-[11px] text-amber-700">Se requiere al menos un cliente, almacén y producto activo para registrar la venta.</p>}
-            </form>
-          </section>
+          <SaleOrderForm
+            activePeople={activePeople}
+            activeProducts={activeProducts}
+            activeWarehouses={activeWarehouses}
+            productsById={productsById}
+            onSubmitSale={registerSale}
+            onClose={() => setFormOpen(false)}
+            onSuccess={handleSaleCreated}
+          />
         )}
 
         <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-[#fafafa] px-3 py-2">
@@ -295,32 +153,43 @@ export const SalesPage = () => {
               <th className="px-3 py-3">ID</th><th className="px-3 py-3">Cliente</th><th className="px-3 py-3">Almacén</th><th className="px-3 py-3">Productos</th><th className="px-3 py-3">Cantidad</th><th className="px-3 py-3">Tipo de entrega</th><th className="px-3 py-3">Método de pago</th><th className="px-3 py-3">Fecha de pedido</th><th className="px-3 py-3">Total</th><th className="px-3 py-3"></th>
             </tr></thead>
             <tbody className="divide-y divide-gray-100">
-              {loading ? <tr><td colSpan={10} className="py-8 text-center text-gray-400">Cargando ventas...</td></tr>
-                : error ? <tr><td colSpan={10} className="py-8 text-center text-red-600">{error}</td></tr>
-                  : filteredSales.length === 0 ? (
-                      <tr>
-                        <td colSpan={10} className="py-8 text-center text-gray-400">
-                          {sales.length === 0 ? 'Aún no hay ventas registradas.' : 'No hay ventas que coincidan con la búsqueda.'}
-                          {sales.length > 0 && search.trim() && (
-                            <button type="button" onClick={() => setSearch('')} className="ml-2 font-bold underline">Limpiar búsqueda</button>
-                          )}
-                        </td>
-                      </tr>
-                    )
-                    : pageSales.map((sale) => (
-                      <tr key={getId(sale)} className="hover:bg-gray-50">
-                        <td className="px-3 py-3 font-semibold text-gray-500">{sale.id}</td>
-                        <td className="px-3 py-3 text-gray-700">{getPersonName(peopleById.get(String(sale.personId)))}</td>
-                        <td className="px-3 py-3 text-gray-700">{warehousesById.get(String(sale.warehouseId))?.name || `ID: ${sale.warehouseId || '—'}`}</td>
-                        <td className="max-w-48 truncate px-3 py-3 text-gray-700">{getSaleProducts(sale)}</td>
-                        <td className="px-3 py-3 text-gray-700">{getSaleQuantities(sale)}</td>
-                        <td className="px-3 py-3 text-gray-700">{deliveryLabels[sale.deliveryType ?? ''] || sale.deliveryType || '—'}</td>
-                        <td className="px-3 py-3 text-gray-700">{paymentLabels[sale.paymentMethod ?? ''] || sale.paymentMethod || '—'}</td>
-                        <td className="px-3 py-3 text-gray-700">{formatDateTime(sale.saleOrderDate)}</td>
-                        <td className="px-3 py-3 font-semibold text-gray-800">{formatCurrency(sale.total)}</td>
-                        <td className="px-3 py-3"><button type="button" aria-label={`Ver detalles de venta ${getId(sale)}`} onClick={() => setSelectedSaleId(getId(sale))} className="rounded p-1 text-gray-500 hover:bg-green-50 hover:text-green-700"><Eye size={17} /></button></td>
-                      </tr>
-                    ))}
+              {error ? (
+                <tr>
+                  <td colSpan={10} className="py-8 text-center text-red-600">
+                    {sales.length > 0 ? `No se pudo actualizar la lista de ventas: ${error}` : error}
+                  </td>
+                </tr>
+              ) : loading ? (
+                <tr><td colSpan={10} className="py-8 text-center text-gray-400">Cargando ventas...</td></tr>
+              ) : filteredSales.length === 0 ? (
+                <tr>
+                  <td colSpan={10} className="py-8 text-center text-gray-400">
+                    {search.trim() ? (
+                      <>
+                        No hay ventas que coincidan con la búsqueda.
+                        <button type="button" onClick={() => setSearch('')} className="ml-2 font-bold underline">
+                          Limpiar búsqueda
+                        </button>
+                      </>
+                    ) : (
+                      'Aún no hay ventas registradas.'
+                    )}
+                  </td>
+                </tr>
+              ) : pageSales.map((sale) => (
+                <tr key={getId(sale)} className="hover:bg-gray-50">
+                  <td className="px-3 py-3 font-semibold text-gray-500">{sale.id}</td>
+                  <td className="px-3 py-3 text-gray-700">{getPersonName(peopleById.get(String(sale.personId)))}</td>
+                  <td className="px-3 py-3 text-gray-700">{warehousesById.get(String(sale.warehouseId))?.name || `ID: ${sale.warehouseId || '—'}`}</td>
+                  <td className="max-w-48 truncate px-3 py-3 text-gray-700">{getSaleProducts(sale)}</td>
+                  <td className="px-3 py-3 text-gray-700">{getSaleQuantities(sale)}</td>
+                  <td className="px-3 py-3 text-gray-700">{deliveryLabels[sale.deliveryType ?? ''] || sale.deliveryType || '—'}</td>
+                  <td className="px-3 py-3 text-gray-700">{paymentLabels[sale.paymentMethod ?? ''] || sale.paymentMethod || '—'}</td>
+                  <td className="px-3 py-3 text-gray-700">{formatDateTime(sale.saleOrderDate)}</td>
+                  <td className="px-3 py-3 font-semibold text-gray-800">{formatCurrency(sale.total)}</td>
+                  <td className="px-3 py-3"><button type="button" aria-label={`Ver detalles de venta ${getId(sale)}`} onClick={() => setSelectedSaleId(getId(sale))} className="rounded p-1 text-gray-500 hover:bg-green-50 hover:text-green-700"><Eye size={17} /></button></td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

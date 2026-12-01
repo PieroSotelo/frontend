@@ -1,1 +1,6 @@
-export { getProducts, getStocks, getWarehouses } from '../../../shared/api/clientApi';
+export {
+  createStock,
+  getProducts,
+  getStocks,
+  getWarehouses,
+} from '../../../shared/api/clientApi';
